@@ -1,0 +1,1 @@
+PASS: XLSX parser, sparse rows, shared/rich strings, formulas, invalid/oversized inputs; 30-second random points, dateline, poles, disabled mode; real-fix filtering. Checks=1080044

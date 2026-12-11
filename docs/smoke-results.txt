@@ -1,0 +1,4 @@
+Warning: Activity not started, its current task has been brought to the front
+PASS: coordinate validation, map pin, favorites, history, mock GPS, background session, stop.
+Map tiles loaded: 1
+Search: {"results":1,"pending":false,"dialog":"×Kết quả tìm kiếmDữ liệu từ dịch vụ địa chỉ của thiết bị.Hà Nội, Việt Nam21.02776, 105.83416","notice":"Đã lưu vào bộ sưu tập ♡"}

@@ -1,0 +1,2 @@
+PASS: 105-item pagination, accent-insensitive search, coordinates, correct filtered selection/deletion, confirmation, undo, page clamping, independent tabs, sorting, page sizes, escaped names, 10,001 favorites, 1,000-item history.
+10,000 records / 20 page renders: {"elapsedMs":3,"mounted":20,"total":10000}

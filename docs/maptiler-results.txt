@@ -1,0 +1,1 @@
+{"result":"PASS","provider":"MapTiler Streets v4","loadedTiles":4,"statusCodes":[200],"reloadElapsedMs":1295,"userAgentRestriction":true,"originRestriction":true,"logo":true,"quotaAndKeyErrorMessages":true}

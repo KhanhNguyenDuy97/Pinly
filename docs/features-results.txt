@@ -1,0 +1,2 @@
+Warning: Activity not started, its current task has been brought to the front
+{"result":"PASS","xlsxSystemPicker":true,"previewAndConfirm":true,"reorderedColumns":true,"duplicatesAndInvalidRows":true,"headerless":true,"driftSamples":7,"maxObservedMeters":"24.71","fixedCenterWhileSelecting":true,"backgroundSession":true,"stop":true,"disabledMode":true}

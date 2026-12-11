@@ -1,0 +1,1 @@
+PASS: five-column import, dates, comma coordinates, swapped pair, invalid date, multi-day same customer, date/code filters, editing from pin, XLSX roundtrip and Code text, compact layouts 360x450 / 800x500 / 420x700.

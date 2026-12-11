@@ -1,0 +1,87 @@
+/* Ẩn thanh tìm kiếm toàn cục khi đang ở tab Đã lưu / Gần đây để không trùng lặp */
+body:not(.tab-map) header .search{display:none!important}
+body:not(.tab-map) .header-title{display:block}
+body.tab-map .header-menu-btn{display:none!important}
+
+.today-banner{background:#f3f0fd;color:#5c537a;border-radius:10px;padding:7px 10px;font-size:11px;margin:0 0 6px;line-height:1.45}
+.today-banner[hidden]{display:none}
+
+/* Tô sáng từ khóa, nút xóa nhanh và khung gợi ý tìm kiếm */
+.search-hl{background:#fff0a8;color:#24243d;border-radius:4px;padding:0 2px;font-weight:700}
+.search-clear{background:#f0ecfc!important;color:var(--purple)!important;border-radius:50%!important;width:26px;height:26px;padding:0!important;font-size:16px;align-self:center;flex-shrink:0}
+.search-clear[hidden]{display:none}
+.search-suggest{position:fixed;z-index:40;background:white;border:1px solid #e2dcf5;border-radius:16px;box-shadow:0 14px 36px #24243d26;max-height:55vh;overflow-y:auto;padding:6px}
+.search-suggest[hidden]{display:none}
+.suggest-header{font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);padding:6px 10px 4px}
+.suggest-item{width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:transparent;color:var(--ink);padding:8px 10px;border-radius:11px}
+.suggest-item:active,.suggest-item:hover{background:#f4f1fd}
+.suggest-icon{width:28px;height:28px;border-radius:9px;background:#f0ecfc;color:var(--purple);display:grid;place-items:center;flex-shrink:0;font-size:14px}
+.suggest-coords .suggest-icon{background:#e0f4eb;color:#137b60}
+.suggest-body{min-width:0;flex:1}
+.suggest-body strong{display:block;font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.suggest-body small{display:block;font-size:10px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.suggest-text{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.search-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+.search-chips[hidden]{display:none}
+.chip-label{font-size:10px;color:var(--muted);font-weight:700}
+.search-chip{background:#efeafd;color:var(--purple);border-radius:16px;padding:4px 10px;font-size:11px;font-weight:600}
+
+/* Hộp thoại Thiết lập */
+.settings-group{background:#f6f4fc;border:1px solid #eae5f6;border-radius:16px;padding:12px;margin:10px 0}
+.settings-group h3{margin:0 0 6px;font-size:14px;color:var(--ink)}
+.settings-hint{margin:4px 0 8px!important;font-size:11px!important;line-height:1.5!important;color:#6e6a82!important}
+.mode-pills{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
+.mode-pill{background:white;color:var(--ink);border:1px solid #dfd8f3;border-radius:11px;padding:9px 6px;font-size:11px;font-weight:700;text-align:center}
+.mode-pill.active{background:var(--purple);color:white;border-color:var(--purple);box-shadow:0 4px 12px #7360ea33}
+.settings-actions{display:flex;flex-direction:column;gap:8px}
+.settings-actions .primary{padding:12px;font-size:13px}
+.settings-row-2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.settings-row-2 button{font-size:11px;padding:9px 8px;min-height:38px}
+.settings-toggle{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.5;color:var(--ink);cursor:pointer}
+.settings-toggle input{accent-color:var(--purple);width:18px;height:18px;margin-top:2px;flex-shrink:0}
+
+/* Chế độ Gọn & Chia đôi màn hình */
+.compact header{padding:5px 8px;gap:6px}
+.compact .logo{width:32px;height:32px;font-size:16px;border-radius:9px}
+.compact .header-title{font-size:16px}
+.compact .header-btn{width:32px;height:32px;font-size:14px}
+.compact .search{height:34px;border-radius:11px}
+.compact .search input{font-size:12px}
+.compact #explore{padding-bottom:48px}
+.compact .map-wrap{margin:0 6px;border-radius:14px;min-height:140px}
+.compact .map-fabs{right:8px;bottom:94px;gap:6px}
+.compact .map-fab{width:36px;height:36px;font-size:16px}
+.compact .panel{padding:8px 10px;border-radius:16px 16px 0 0;margin-top:6px}
+.compact .place-line{margin-bottom:6px}
+.compact #place{font-size:14px}
+.compact .quick-chips{margin-bottom:7px;gap:5px}
+.compact .setting-chip{padding:5px 6px}
+.compact .primary{padding:11px;font-size:14px}
+.compact nav{height:48px;padding:2px 0}
+.compact nav span{font-size:16px}
+.compact #savedView{padding:4px 8px 56px}
+.compact .library-search{height:36px;border-radius:11px}
+.compact .place-main{padding:8px 6px 8px 11px;gap:3px}
+.compact .place-swipe-wrap{margin:5px 0;border-radius:12px}
+.compact .place-card{border-radius:12px}
+.compact #toast{bottom:54px}
+
+.split-ui .map-wrap{min-height:110px}
+.split-ui .panel{padding:6px 8px}
+.split-ui .primary{padding:9px;font-size:13px}
+
+dialog input{font-size:16px}
+dialog label{font-size:12px}
+
+/* Chế độ Thu nhỏ khung hình (PiP) ngang tối giản đen trắng, không lặp đồng hồ, không thừa khoảng trắng */
+.pip-mode{background:#141418!important}
+.pip-mode header,.pip-mode .map-wrap,.pip-mode nav,.pip-mode #savedView,.pip-mode .quick-chips,.pip-mode .copy-btn,.pip-mode .note,.pip-mode #start{display:none!important}
+.pip-mode #explore{display:flex!important;padding:0!important;height:100dvh;background:#141418}
+.pip-mode .panel{flex:1;margin:0;border:0;border-radius:0;background:#141418;box-shadow:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:8px 12px}
+.pip-mode .place-line{flex-direction:column;align-items:center;justify-content:center;gap:4px;margin:0;width:100%}
+.pip-mode .badge{display:inline-block;order:-1;background:transparent!important;color:#ffffff!important;font:700 24px/1.1 monospace;letter-spacing:.5px;padding:0;margin-bottom:2px}
+.pip-mode .badge.active{color:#ffffff!important}
+.pip-mode .place-summary{flex-direction:column;align-items:center;gap:2px;width:100%}
+.pip-mode .place-sep{display:none}
+.pip-mode #place{color:#f2f2f7;font-size:12px;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pip-mode #coords{color:#9a9aa6;font-size:10px}

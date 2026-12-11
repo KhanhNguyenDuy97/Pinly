@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'vn.pinly'
+ compileSdk 36
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ defaultConfig { applicationId 'vn.pinly'; minSdk 26; targetSdk 35; versionCode 7; versionName '1.6.0'; testInstrumentationRunner 'vn.pinly.FeatureInstrumentation' }
+}
+
+// Inject the public, domain/UA-restricted client key without storing it in source.
+def localConfig = new Properties()
+def localConfigFile = rootProject.file('local.properties')
+if (localConfigFile.exists()) localConfigFile.withInputStream { localConfig.load(it) }
+def maptilerKey = providers.environmentVariable('MAPTILER_API_KEY').orElse(localConfig.getProperty('maptiler.key', ''))
+def generatedMapAssets = layout.buildDirectory.dir('generated/mapAssets')
+android.sourceSets.main.assets.srcDir(generatedMapAssets)
+def generateMapConfig = tasks.register('generateMapConfig') {
+ inputs.property('maptilerKey', maptilerKey)
+ outputs.dir(generatedMapAssets)
+ doLast {
+  def output = generatedMapAssets.get().file('map-config.js').asFile
+  output.parentFile.mkdirs()
+  output.text = 'window.PINLY_MAP_CONFIG = ' + groovy.json.JsonOutput.toJson([key: maptilerKey.get().trim()]) + ';\n'
+ }
+}
+tasks.named('preBuild').configure { dependsOn(generateMapConfig) }
