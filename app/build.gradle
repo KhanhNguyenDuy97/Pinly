@@ -3,10 +3,22 @@ android {
  namespace 'vn.pinly'
  compileSdk 36
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
- defaultConfig { applicationId 'vn.pinly'; minSdk 26; targetSdk 35; versionCode 7; versionName '1.6.0'; testInstrumentationRunner 'vn.pinly.FeatureInstrumentation' }
+ signingConfigs {
+  debug {
+   // Khi chạy trên GitHub Actions, dùng khóa ký cố định từ biến môi trường để APK cài đè giữ nguyên dữ liệu.
+   def ciKeystore = System.getenv('PINLY_KEYSTORE_PATH')
+   if (ciKeystore && new File(ciKeystore).exists()) {
+    storeFile file(ciKeystore)
+    storePassword System.getenv('PINLY_KEYSTORE_PASS') ?: 'android'
+    keyAlias System.getenv('PINLY_KEY_ALIAS') ?: 'androiddebugkey'
+    keyPassword System.getenv('PINLY_KEY_PASS') ?: 'android'
+   }
+  }
+ }
+ defaultConfig { applicationId 'vn.pinly'; minSdk 26; targetSdk 35; versionCode 8; versionName '1.6.1'; testInstrumentationRunner 'vn.pinly.FeatureInstrumentation' }
 }
 
-// Inject the public, domain/UA-restricted client key without storing it in source.
+// Inject optional client key without storing secrets in source.
 def localConfig = new Properties()
 def localConfigFile = rootProject.file('local.properties')
 if (localConfigFile.exists()) localConfigFile.withInputStream { localConfig.load(it) }

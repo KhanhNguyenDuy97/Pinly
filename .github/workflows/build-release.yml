@@ -1,0 +1,95 @@
+name: Dong goi va Phat hanh APK Pinly
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: 'Ghi chu ban phat hanh (tuy chon)'
+        required: false
+        default: 'Ban cap nhat tu dong tu GitHub Actions'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tai ma nguon
+        uses: actions/checkout@v4
+
+      - name: Thiet lap Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Thiet lap Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Kiem tra ma giao dien JavaScript
+        run: node tests/check-assets.mjs
+
+      - name: Cai dat Android SDK 36
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" >/dev/null
+
+      - name: Khoi phuc khoa ky co dinh (de cai de giu nguyen du lieu)
+        env:
+          PINLY_KEYSTORE_BASE64: ${{ secrets.PINLY_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$PINLY_KEYSTORE_BASE64" ]; then
+            echo "$PINLY_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/pinly-debug.keystore"
+            echo "PINLY_KEYSTORE_PATH=${RUNNER_TEMP}/pinly-debug.keystore" >> "$GITHUB_ENV"
+            echo "Da khoi phuc khoa ky co dinh tu GitHub Secrets."
+          else
+            echo "Khong co PINLY_KEYSTORE_BASE64, dung khoa debug mac dinh cua may chu."
+          fi
+
+      - name: Doc thong tin phien ban tu app/build.gradle
+        id: ver
+        run: |
+          VERSION_NAME=$(grep -oP "versionName\s+'\K[^']+" app/build.gradle | head -n 1)
+          VERSION_CODE=$(grep -oP "versionCode\s+\K[0-9]+" app/build.gradle | head -n 1)
+          TAG_NAME="v${VERSION_NAME}"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          fi
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=Pinly-${TAG_NAME}.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Dong goi tep APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "${{ steps.ver.outputs.apk_name }}"
+          ls -lh "${{ steps.ver.outputs.apk_name }}"
+
+      - name: Tao ban phat hanh GitHub Release va dinh kem tep APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.ver.outputs.tag_name }}"
+          APK="${{ steps.ver.outputs.apk_name }}"
+          VNAME="${{ steps.ver.outputs.version_name }}"
+          VCODE="${{ steps.ver.outputs.version_code }}"
+          NOTES="${{ github.event.inputs.release_notes }}"
+          if [ -z "$NOTES" ]; then
+            NOTES=$(git log -1 --pretty=%B)
+          fi
+          BODY=$(printf "### Pinly %s (Ma phien ban: %s)\n\n%s\n\n- Cai de truc tiep len ban cu tren dien thoai Android ma khong can go (giu nguyen du lieu da luu).\n- Tai truc tiep tep APK: https://github.com/%s/releases/download/%s/%s" "$VNAME" "$VCODE" "$NOTES" "${{ github.repository }}" "$TAG" "$APK")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+            gh release edit "$TAG" --title "Pinly ${TAG}" --notes "$BODY"
+          else
+            gh release create "$TAG" "$APK" --title "Pinly ${TAG}" --notes "$BODY"
+          fi
+          echo "APK_URL=https://github.com/${{ github.repository }}/releases/download/${TAG}/${APK}" >> "$GITHUB_STEP_SUMMARY"
