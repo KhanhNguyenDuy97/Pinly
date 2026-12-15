@@ -48,7 +48,140 @@ function syncPointFromOverlay(raw) {
       runningPoint = { ...point };
       localStorage.runningPoint = JSON.stringify(runningPoint);
     }
+    refreshMapRouteBar();
   } catch (_) { }
+}
+
+// Lấy danh sách tuyến hiện hành cho màn hình bản đồ (ưu tiên đúng thứ tự tuyến đang bật / thứ tự kéo thả của ngày hôm nay).
+function getActiveRouteStopsForMap() {
+  const today = typeof todayWorkDate === 'function' ? todayWorkDate() : '';
+  const saved = list('saved');
+  const targetDate = libraryStates?.saved?.date || (saved.some(p => p.workDate === today) ? today : '');
+  let stops;
+  if (Array.isArray(window.lastActiveRoutePlaces) && window.lastActiveRoutePlaces.length) {
+    stops = window.lastActiveRoutePlaces;
+  } else {
+    stops = targetDate ? saved.filter(p => p.workDate === targetDate) : saved;
+    if (typeof applyCustomRouteOrder === 'function' && stops.length >= 2) {
+      const custom = applyCustomRouteOrder(stops.map((place, index) => ({ place, index })), targetDate);
+      if (custom) stops = custom.map(r => r.place);
+    }
+  }
+  return { stops, targetDate };
+}
+
+function findMatchingSavedPoint(p) {
+  if (!p) return null;
+  const saved = list('saved');
+  const key = workIdentity(p);
+  return saved.find(s => workIdentity(s) === key)
+    || saved.find(s => Math.abs(s.lat - p.lat) < 1e-6 && Math.abs(s.lon - p.lon) < 1e-6)
+    || null;
+}
+
+// Cập nhật thanh chuyển nhanh điểm tuyến (‹ Trước · X/Y · ✓ Xong · Sau ›) và nút tích thủ công ngay trên màn hình bản đồ.
+function refreshMapRouteBar() {
+  const navBar = $('mapRouteQuickNav');
+  const doneBtn = $('quickDoneBtn');
+  if (!navBar) return;
+
+  const { stops, targetDate } = getActiveRouteStopsForMap();
+  const matchedSaved = findMatchingSavedPoint(point);
+  const effectiveDate = targetDate || matchedSaved?.workDate || (typeof todayWorkDate === 'function' ? todayWorkDate() : '');
+  const curDone = matchedSaved && typeof getPlaceCompletionInfo === 'function'
+    ? getPlaceCompletionInfo(matchedSaved, effectiveDate).done
+    : false;
+
+  if (stops.length >= 2) {
+    let idx = stops.findIndex(p => workIdentity(p) === workIdentity(point));
+    if (idx < 0) idx = stops.findIndex(p => Math.abs(p.lat - point.lat) < 1e-6 && Math.abs(p.lon - point.lon) < 1e-6);
+    const remainCount = typeof getPlaceCompletionInfo === 'function'
+      ? stops.filter(p => !getPlaceCompletionInfo(p, effectiveDate).done).length
+      : stops.length;
+
+    const infoEl = $('mrqInfo');
+    if (infoEl) {
+      infoEl.textContent = idx >= 0
+        ? `Điểm ${idx + 1}/${stops.length} · Còn ${remainCount}`
+        : `Tuyến ngày · Còn ${remainCount}/${stops.length}`;
+    }
+    const mrqDone = $('mrqDoneNext');
+    if (mrqDone) {
+      mrqDone.hidden = !matchedSaved;
+      mrqDone.classList.toggle('checked', curDone);
+      mrqDone.textContent = curDone ? '✓ Đã xong' : '✓ Xong';
+    }
+    navBar.hidden = false;
+    if (doneBtn) doneBtn.hidden = true;
+  } else {
+    navBar.hidden = true;
+    if (doneBtn) {
+      doneBtn.hidden = !matchedSaved;
+      doneBtn.classList.toggle('checked', curDone);
+      doneBtn.textContent = curDone ? '✓ Đã xong' : '○ Đánh dấu xong';
+    }
+  }
+}
+
+function stepMapRoute(delta) {
+  const { stops } = getActiveRouteStopsForMap();
+  if (stops.length < 2) return;
+  let idx = stops.findIndex(p => workIdentity(p) === workIdentity(point));
+  if (idx < 0) idx = stops.findIndex(p => Math.abs(p.lat - point.lat) < 1e-6 && Math.abs(p.lon - point.lon) < 1e-6);
+  const nextIdx = idx < 0 ? 0 : (idx + delta + stops.length) % stops.length;
+  const target = stops[nextIdx];
+  if (!target) return;
+  pick(target.lat, target.lon, target.name, true);
+  point = { ...target };
+  localStorage.point = JSON.stringify(point);
+  $('place').textContent = displayPlace(target);
+  if (typeof syncNativeQuickState === 'function') syncNativeQuickState();
+  refreshMapRouteBar();
+}
+
+function toggleCurrentPointDone() {
+  const matched = findMatchingSavedPoint(point);
+  if (!matched || typeof togglePlaceCompleted !== 'function') return;
+  const { targetDate } = getActiveRouteStopsForMap();
+  const res = togglePlaceCompleted(matched, targetDate || matched.workDate || '');
+  toast(res.done ? `✓ Đã hoàn thành #${res.order}: ${matched.name}` : `Đã bỏ đánh dấu: ${matched.name}`);
+  refreshMapRouteBar();
+}
+
+function markCurrentAndNext() {
+  const matched = findMatchingSavedPoint(point);
+  if (!matched || typeof togglePlaceCompleted !== 'function') return;
+  const { stops, targetDate } = getActiveRouteStopsForMap();
+  const dateKey = targetDate || matched.workDate || '';
+  const res = togglePlaceCompleted(matched, dateKey);
+  if (!res.done) {
+    toast(`Đã bỏ đánh dấu: ${matched.name}`);
+    refreshMapRouteBar();
+    return;
+  }
+  // Tìm điểm CHƯA hoàn thành kế tiếp trong tuyến để chuyển nhanh chỉ bằng 1 chạm.
+  const curIdx = stops.findIndex(p => workIdentity(p) === workIdentity(matched));
+  let nextStop = null;
+  if (stops.length >= 2) {
+    for (let step = 1; step <= stops.length; step++) {
+      const cand = stops[(Math.max(0, curIdx) + step) % stops.length];
+      if (cand && workIdentity(cand) !== workIdentity(matched) && !getPlaceCompletionInfo(cand, dateKey).done) {
+        nextStop = cand;
+        break;
+      }
+    }
+  }
+  if (nextStop) {
+    pick(nextStop.lat, nextStop.lon, nextStop.name, true);
+    point = { ...nextStop };
+    localStorage.point = JSON.stringify(point);
+    $('place').textContent = displayPlace(nextStop);
+    if (typeof syncNativeQuickState === 'function') syncNativeQuickState();
+    toast(`✓ Xong #${res.order} · Chuyển sang: ${nextStop.name}`);
+  } else {
+    toast(`🎉 Xong #${res.order}: ${matched.name} · Đã hết khách chưa xong!`);
+  }
+  refreshMapRouteBar();
 }
 
 // Đồng bộ điểm hiện tại và danh sách tuyến hôm nay (ưu tiên khách chưa xong, đúng thứ tự kéo thả) sang Android cho cửa sổ nổi.
@@ -127,8 +260,8 @@ function openSettings() {
   const autoDate = typeof isAutoWorkdayEnabled === 'function' ? isAutoWorkdayEnabled() : true;
   const today = typeof todayWorkDate === 'function' ? todayWorkDate() : '';
   const multiText = nativeWindowMode.multiWindow ? 'Đang bật chia đôi' : 'Chưa chia đôi';
-  const verName = typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionName : '1.6.3';
-  const verCode = typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionCode : 10;
+  const verName = typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionName : '1.6.4';
+  const verCode = typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionCode : 11;
   const hasNewUpdate = Boolean(typeof latestUpdateState !== 'undefined' && latestUpdateState?.ok && latestUpdateState.hasUpdate);
 
   // Kiểm tra sức khỏe hệ thống thực tế từ tầng Android để hiển thị bảng chẩn đoán 1 chạm.
@@ -284,4 +417,5 @@ if (typeof initGlobalSmartSearch === 'function') initGlobalSmartSearch();
 if (typeof watchRealtimeWorkday === 'function') watchRealtimeWorkday();
 if (typeof syncAutoWorkday === 'function') syncAutoWorkday(false);
 syncNativeQuickState();
+refreshMapRouteBar();
 if (window.Android?.requestWindowMode) Android.requestWindowMode();

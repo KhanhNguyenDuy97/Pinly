@@ -47,16 +47,25 @@ header{padding:8px 10px;display:flex;align-items:center;gap:8px;background:var(-
 .coord-preview{margin:6px 0 10px!important;padding:7px 10px;border-radius:10px;background:#e6f6ef;color:#137b60!important;font-size:11px!important;font-weight:600}
 .coord-preview[hidden]{display:none}
 
-/* Bảng điều khiển tối giản phía dưới */
-.panel{flex-shrink:0;padding:10px 12px 10px;background:white;border-top:1px solid #ece8f6;border-radius:20px 20px 0 0;margin-top:8px;box-shadow:0 -4px 20px #24243d0a}
-.place-line{display:flex;align-items:center;gap:6px;margin-bottom:8px;min-width:0}
-.place-summary{display:flex;align-items:baseline;gap:6px;flex:1;min-width:0;overflow:hidden}
-#place{margin:0;font-size:15px;font-weight:750;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
-.place-sep{color:#cbc6dc;flex-shrink:0;font-size:12px}
-#coords{font:11px monospace;color:var(--muted);white-space:nowrap;flex-shrink:0}
-.copy-btn{width:28px;height:28px;border-radius:8px;background:#f3f0fc;color:var(--purple);font-size:13px;display:grid;place-items:center;flex-shrink:0}
+/* Bảng điều khiển gọn gàng, tối ưu thao tác 1 tay trên điện thoại */
+.panel{flex-shrink:0;padding:8px 11px 9px;background:white;border-top:1px solid #ece8f6;border-radius:18px 18px 0 0;margin-top:6px;box-shadow:0 -4px 18px #24243d0b}
+.map-route-quick{display:flex;align-items:center;gap:5px;background:#f5f2fd;border:1px solid #e5def9;border-radius:11px;padding:4px 5px;margin-bottom:7px}
+.map-route-quick[hidden]{display:none}
+.mrq-btn{background:white;color:var(--purple);border:1px solid #e1d9f7;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:750;flex-shrink:0;min-height:28px}
+.mrq-btn:active{background:#ede8ff;transform:scale(.96)}
+.mrq-done{background:#e3f6ee;color:#12785b;border-color:#bce6d3}
+.mrq-done.checked{background:#189a74;color:white;border-color:#189a74}
+.mrq-info{flex:1;min-width:0;text-align:center;font-size:11px;font-weight:700;color:#4a4369;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.place-head{display:flex;align-items:center;gap:6px;margin-bottom:3px;min-width:0}
+#place{margin:0;font-size:15px;font-weight:750;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.place-sub{display:flex;align-items:center;gap:6px;margin-bottom:8px;min-width:0}
+#coords{font:11.5px monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.copy-btn{height:26px;padding:0 8px;border-radius:8px;background:#f3f0fc;color:var(--purple);font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:3px;flex-shrink:0}
 .copy-btn:active{background:#e4defb}
-.badge{display:none;align-items:center;gap:3px;color:#817a99;background:#eeebf8;border-radius:20px;padding:4px 9px;font-size:10px;font-weight:700;flex-shrink:0;white-space:nowrap}
+.quick-done-btn{height:26px;padding:0 9px;border-radius:8px;background:#eef9f4;color:#12785b;border:1px solid #c3ead8;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:3px;flex-shrink:0}
+.quick-done-btn.checked{background:#189a74;color:white;border-color:#189a74}
+.quick-done-btn[hidden]{display:none}
+.badge{display:none;align-items:center;gap:3px;color:#817a99;background:#eeebf8;border-radius:20px;padding:3px 8px;font-size:10px;font-weight:750;flex-shrink:0;white-space:nowrap}
 .badge.starting{display:inline-flex;color:#9a5400;background:#fff1db}
 .badge.active{display:inline-flex;color:#137b60;background:#e0f4eb}
 
@@ -85,16 +94,17 @@ nav button{flex:1;background:none;font-size:10px;color:var(--muted);padding:2px}
 nav button.selected{color:var(--purple);font-weight:800}
 nav span{display:block;font-size:17px;margin-bottom:1px}
 
-dialog{width:calc(100% - 32px);max-width:460px;border:0;border-radius:22px;padding:22px;box-shadow:0 20px 100px #24243d44;color:var(--ink);max-height:82vh}
+dialog{width:calc(100% - 20px);max-width:460px;border:0;border-radius:22px;padding:18px 18px max(18px,env(safe-area-inset-bottom));box-shadow:0 20px 100px #24243d44;color:var(--ink);max-height:84dvh;overflow-y:auto}
+@media (max-width:520px){dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:22px 22px 0 0;padding:18px 16px max(20px,env(safe-area-inset-bottom));max-height:86dvh}}
 dialog::backdrop{background:#24243d66}
-dialog h2{margin:0 0 12px;font-size:19px}
-dialog p{line-height:1.65;color:#777386;font-size:12px}
-dialog input{width:100%;border:1px solid #ddd7ed;border-radius:12px;padding:12px;margin:6px 0}
-dialog .close{float:right;background:#f0edf8;border-radius:50%;padding:6px 10px;color:var(--muted)}
-.item{width:100%;text-align:left;background:#f6f4fc;border-radius:13px;padding:12px;margin:5px 0;line-height:1.45;color:var(--ink)}
+dialog h2{margin:0 0 10px;font-size:18px}
+dialog p{line-height:1.6;color:#777386;font-size:12px}
+dialog input{width:100%;border:1px solid #ddd7ed;border-radius:12px;padding:11px 12px;margin:5px 0}
+dialog .close{float:right;background:#f0edf8;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;color:var(--muted);font-size:17px}
+.item{width:100%;text-align:left;background:#f6f4fc;border-radius:13px;padding:11px 12px;margin:5px 0;line-height:1.45;color:var(--ink)}
 .item small{display:block;color:var(--muted);font-size:10px}
-#toast{position:fixed;bottom:64px;left:16px;right:16px;background:#29253f;color:white;border-radius:13px;padding:12px 14px;z-index:50;font-size:12px;display:none}
-#savedView{display:none;flex:1;padding:6px 12px 68px;overflow-y:auto}
+#toast{position:fixed;top:54px;left:16px;right:16px;margin:0 auto;max-width:420px;background:#242038f2;color:white;border-radius:13px;padding:10px 14px;z-index:60;font-size:12px;font-weight:600;box-shadow:0 8px 24px #18142b38;pointer-events:none;display:none}
+#savedView{display:none;flex:1;padding:4px 10px 64px;overflow-y:auto}
 .warn{background:#f2effc;border-radius:12px;padding:10px}
 a{color:var(--purple)}
 </style></head><body class="tab-map">
@@ -126,14 +136,20 @@ a{color:var(--purple)}
   </div>
 
   <section class="panel">
-    <div class="place-line">
-      <div class="place-summary">
-        <h3 id="place"></h3>
-        <span class="place-sep">|</span>
-        <span id="coords"></span>
-      </div>
+    <div id="mapRouteQuickNav" class="map-route-quick" hidden>
+      <button type="button" id="mrqPrev" class="mrq-btn" onclick="stepMapRoute(-1)" aria-label="Điểm trước">‹ Trước</button>
+      <span id="mrqInfo" class="mrq-info">1 / 1</span>
+      <button type="button" id="mrqDoneNext" class="mrq-btn mrq-done" onclick="markCurrentAndNext()" aria-label="Hoàn thành và sang điểm tiếp">✓ Xong</button>
+      <button type="button" id="mrqNext" class="mrq-btn" onclick="stepMapRoute(1)" aria-label="Điểm tiếp theo">Sau ›</button>
+    </div>
+    <div class="place-head">
+      <h3 id="place"></h3>
       <span id="status" class="badge">● Chờ bắt đầu</span>
-      <button id="copyCoordsBtn" class="copy-btn" onclick="copyCurrentCoords()" aria-label="Sao chép tọa độ" title="Sao chép tọa độ">❐</button>
+    </div>
+    <div class="place-sub">
+      <span id="coords"></span>
+      <button type="button" id="quickDoneBtn" class="quick-done-btn" onclick="toggleCurrentPointDone()" hidden>○ Chưa xong</button>
+      <button type="button" id="copyCoordsBtn" class="copy-btn" onclick="copyCurrentCoords()" aria-label="Sao chép tọa độ" title="Sao chép tọa độ">❐ Copy</button>
     </div>
     <div class="quick-chips">
       <label id="driftChipBox" class="setting-chip">
@@ -167,7 +183,7 @@ a{color:var(--purple)}
 <nav>
   <button id="navMap" class="selected" onclick="tab('map')"><span>◎</span>Khám phá</button>
   <button id="navSaved" onclick="tab('saved')"><span>♡</span>Đã lưu</button>
-  <button id="navHistory" onclick="tab('history')"><span>◷</span>Gần đây</button>
+  <button id="navHistory" onclick="tab('history')"><span>☑</span>Tiến độ</button>
   <button id="navSettings" onclick="openSettings()"><span>⚙</span>Thiết lập</button>
 </nav>
 <dialog id="dialog"></dialog>
@@ -348,7 +364,7 @@ function retryTiles(){tileWarned=false;if(primaryTileRef?.redraw)primaryTileRef.
 window.addEventListener('online',retryTiles);
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function list(key){try{const a=JSON.parse(localStorage[key]||'[]');return Array.isArray(a)?a.filter(p=>p && typeof p.name==='string' && Number.isFinite(p.lat) && Number.isFinite(p.lon)):[]}catch(e){return []}}
-function pick(lat,lon,name,pan=true){if(realLocating){Android.cancelRealLocation();finishRealLocation();toast('Đã hủy định vị vì bạn chọn điểm khác.');}if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){toast('Vĩ độ từ −90 đến 90; kinh độ từ −180 đến 180.');return false}point={lat,lon,name};localStorage.point=JSON.stringify(point);$('place').textContent=name;$('coords').textContent=lat.toFixed(4)+', '+lon.toFixed(4);marker.setLatLng([lat,lon]);if(pan)map.setView([lat,lon],15);if(typeof syncNativeQuickState==='function')syncNativeQuickState();return true}
+function pick(lat,lon,name,pan=true){if(realLocating){Android.cancelRealLocation();finishRealLocation();toast('Đã hủy định vị vì bạn chọn điểm khác.');}if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){toast('Vĩ độ từ −90 đến 90; kinh độ từ −180 đến 180.');return false}point={lat,lon,name};localStorage.point=JSON.stringify(point);$('place').textContent=name;$('coords').textContent=lat.toFixed(5)+', '+lon.toFixed(5);marker.setLatLng([lat,lon]);if(pan)map.setView([lat,lon],15);if(typeof syncNativeQuickState==='function')syncNativeQuickState();if(typeof refreshMapRouteBar==='function')refreshMapRouteBar();return true}
 pick(point.lat,point.lon,point.name,false);
 let toastTimer;function toast(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',3600)}
 function modal(html){$('dialog').innerHTML='<button class="close" onclick="document.getElementById(\'dialog\').close()" aria-label="Đóng">×</button>'+html;if(!$('dialog').open)$('dialog').showModal()}

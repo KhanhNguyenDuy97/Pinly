@@ -139,6 +139,7 @@ function tab(t) {
 
   if (t === 'map') {
     setTimeout(() => map.invalidateSize(), 60);
+    if (typeof refreshMapRouteBar === 'function') refreshMapRouteBar();
     window.scrollTo(0, 0);
     return;
   }
@@ -380,7 +381,7 @@ function confirmResetDayProgress(dateStr) {
   };
 }
 
-function renderDailyProgressBar(dateStr, totalCount, doneCount, showDragHint = false) {
+function renderDailyProgressBar(dateStr, totalCount, doneCount, showResetOrder = false) {
   const bar = $('dailyProgressBar');
   if (!bar) return;
   if (!dateStr || totalCount <= 0) {
@@ -389,14 +390,16 @@ function renderDailyProgressBar(dateStr, totalCount, doneCount, showDragHint = f
   }
   const remain = Math.max(0, totalCount - doneCount);
   const pct = Math.min(100, Math.round((doneCount / totalCount) * 100));
-  const customSaved = libraryTab === 'saved' && libraryStates.saved.sort !== 'route' && typeof getCustomRouteOrder === 'function' && Boolean(getCustomRouteOrder(dateStr));
+  const customSaved = showResetOrder && libraryTab === 'saved' && libraryStates.saved.sort !== 'route' && typeof getCustomRouteOrder === 'function' && Boolean(getCustomRouteOrder(dateStr));
   bar.innerHTML = `
     <div class="daily-progress-top">
-      <span>Mục tiêu <b>${esc(dateStr)}</b>: <b>${doneCount}/${totalCount}</b> xong · Còn <b>${remain}</b></span>
-      <span class="daily-progress-pct">${pct}%</span>
+      <span><b>${esc(dateStr)}</b> · Xong <b>${doneCount}/${totalCount}</b> · Còn <b>${remain}</b></span>
+      <div class="daily-progress-right">
+        ${customSaved ? '<button type="button" id="resetCustomOrderBtn" class="mini-link-btn">↺ Mặc định</button>' : ''}
+        <span class="daily-progress-pct">${pct}%</span>
+      </div>
     </div>
     <div class="daily-progress-track"><div class="daily-progress-fill" style="width:${pct}%"></div></div>
-    ${showDragHint ? `<div class="daily-progress-sub"><span>Giữ <b>⋮⋮</b> kéo thả hoặc chạm nhẹ để đổi thứ tự · Tích <b>✓</b> thủ công khi xong</span>${customSaved ? '<button type="button" id="resetCustomOrderBtn" class="mini-link-btn">Mặc định</button>' : ''}</div>` : ''}
   `;
   bar.hidden = false;
   const resetOrderBtn = $('resetCustomOrderBtn');
@@ -426,78 +429,54 @@ function renderRouteSummaryBar() {
   const includeDone = typeof getRouteIncludeDone === 'function' ? getRouteIncludeDone() : false;
   const activeCount = libraryFilteredRows.filter(r => r.routeOrder).length;
   const distText = typeof formatDistance === 'function' ? formatDistance(activeRouteMeta.totalMeters) : '';
-  const durText = activeRouteMeta.totalSeconds > 0 && typeof formatDuration === 'function' ? ` · ~${formatDuration(activeRouteMeta.totalSeconds)}` : '';
+  const durText = activeRouteMeta.totalSeconds > 0 && typeof formatShortDuration === 'function' ? ` · ~${formatShortDuration(activeRouteMeta.totalSeconds)}` : '';
   const savedBadge = (!activeRouteMeta.loading && activeRouteMeta.realRoad && !activeRouteMeta.isCustom && activeRouteMeta.savedMeters >= 80 && activeRouteMeta.savedPercent >= 2)
-    ? `<span class="route-saved-badge">Tiết kiệm ${esc(formatDistance(activeRouteMeta.savedMeters))} (-${activeRouteMeta.savedPercent}%)</span>`
+    ? `<span class="route-saved-badge">-${activeRouteMeta.savedPercent}%</span>`
     : '';
 
   let statusLine = '';
   if (activeCount < 2) {
     statusLine = activeCount === 1
-      ? 'Chỉ còn 1 điểm chưa xong trong ngày — đã sẵn sàng đi thẳng.'
-      : 'Tất cả khách hàng trong ngày đã hoàn thành ✓';
+      ? 'Còn 1 điểm chưa xong trong ngày'
+      : 'Đã hoàn thành tất cả khách ✓';
   } else if (activeRouteMeta.loading) {
-    statusLine = `Đang tối ưu quãng đường (${vehicle === 'car' ? 'Ô tô' : 'Xe máy'}) cho ${activeCount} điểm…`;
+    statusLine = `Đang tối ưu ${activeCount} điểm…`;
   } else if (activeRouteMeta.realRoad) {
-    const label = activeRouteMeta.isCustom
-      ? 'Lịch trình bạn tự sắp'
-      : (activeRouteMeta.exactOptimal ? 'Quãng đường tối ưu tuyệt đối 100%' : 'Quãng đường tối ưu chuyên sâu');
-    statusLine = `${label} · ${activeCount} điểm · <b>${esc(distText)}</b>${esc(durText)}`;
+    const tag = activeRouteMeta.isCustom ? 'Tự sắp' : (activeRouteMeta.exactOptimal ? 'Tối ưu 100%' : 'Tối ưu');
+    statusLine = `${tag} · ${activeCount} điểm · <b>${esc(distText)}</b>${esc(durText)}`;
   } else if (activeRouteMeta.limited) {
-    statusLine = `Ước lượng (${activeCount} điểm, tối đa 60 điểm đường bộ) · ~<b>${esc(distText)}</b>`;
+    statusLine = `Ước lượng (${activeCount} điểm) · ~<b>${esc(distText)}</b>`;
   } else {
-    statusLine = `Ngoại tuyến (ước lượng tối ưu) · ${activeCount} điểm · ~<b>${esc(distText)}</b>`;
+    statusLine = `Ngoại tuyến · ${activeCount} điểm · ~<b>${esc(distText)}</b>`;
   }
 
-  const excludedNote = (!includeDone && activeRouteMeta.excludedDoneCount > 0)
-    ? ` · Đã loại trừ ${activeRouteMeta.excludedDoneCount} khách xong`
-    : '';
-
+  // Bố cục siêu gọn 2 dòng trên điện thoại: Dòng 1 (tóm tắt + Xem bản đồ), Dòng 2 (chip cuộn ngang 1 chạm).
   routeBar.innerHTML = `
     <div class="route-summary-top">
-      <span class="route-summary-info">${statusLine}${esc(excludedNote)}</span>
-      ${savedBadge}
+      <span class="route-summary-info">${statusLine} ${savedBadge}</span>
+      ${activeCount >= 2 ? '<button type="button" id="showRouteMapBtn" class="route-map-btn">🗺 Bản đồ</button>' : ''}
     </div>
-    <div class="route-summary-actions">
-      <div class="vehicle-toggle" role="group" aria-label="Phương tiện di chuyển">
-        <button type="button" id="vehMotorbike" class="veh-btn${vehicle === 'motorbike' ? ' active' : ''}">🏍 Xe máy</button>
-        <button type="button" id="vehCar" class="veh-btn${vehicle === 'car' ? ' active' : ''}">🚗 Ô tô</button>
-      </div>
-      <div class="vehicle-toggle" role="group" aria-label="Mục tiêu tối ưu">
-        <button type="button" id="objDistance" class="veh-btn${objective === 'distance' ? ' active' : ''}">📏 Ngắn nhất</button>
-        <button type="button" id="objDuration" class="veh-btn${objective === 'duration' ? ' active' : ''}">⏱ Nhanh nhất</button>
-      </div>
-    </div>
-    <div class="route-summary-actions">
-      <button type="button" id="startModeBtn" class="route-sub-btn${startMode === 'pin' ? ' active' : ''}">${startMode === 'pin' ? '📍 Từ ghim hiện tại' : '✨ Đầu tuyến ngắn nhất'}</button>
-      <button type="button" id="includeDoneBtn" class="route-sub-btn${!includeDone ? ' active' : ''}">${includeDone ? 'Gồm cả đã xong' : '✓ Chỉ chưa xong'}</button>
+    <div class="route-chip-strip">
+      <button type="button" id="vehToggleBtn" class="route-sub-btn">${vehicle === 'car' ? '🚗 Ô tô' : '🏍 Xe máy'}</button>
+      <button type="button" id="objToggleBtn" class="route-sub-btn">${objective === 'duration' ? '⏱ Nhanh nhất' : '📏 Ngắn nhất'}</button>
+      <button type="button" id="includeDoneBtn" class="route-sub-btn${!includeDone ? ' active' : ''}">${includeDone ? 'Cả đã xong' : '✓ Chưa xong'}</button>
+      <button type="button" id="startModeBtn" class="route-sub-btn${startMode === 'pin' ? ' active' : ''}">${startMode === 'pin' ? '📍 Từ ghim' : '✨ Đầu tự động'}</button>
       ${activeRouteMeta.isCustom || (!activeRouteMeta.realRoad && !activeRouteMeta.loading && activeCount >= 2) ? '<button type="button" id="reoptimizeRouteBtn" class="route-sub-btn">↺ Tối ưu lại</button>' : ''}
-      ${activeCount >= 2 ? '<button type="button" id="showRouteMapBtn" class="route-map-btn">Xem bản đồ</button>' : ''}
     </div>
-    <div class="route-drag-hint">Giữ tay cầm <b>⋮⋮</b> kéo thả (hoặc chạm nhẹ để chỉnh từng bậc) · Chấm xanh: điểm đầu, chấm đỏ: điểm cuối.</div>
   `;
   routeBar.hidden = false;
 
-  $('vehMotorbike').onclick = () => {
-    if (getRouteVehicle() === 'motorbike') return;
-    setRouteVehicle('motorbike');
+  $('vehToggleBtn').onclick = () => {
+    const next = getRouteVehicle() === 'car' ? 'motorbike' : 'car';
+    setRouteVehicle(next);
+    toast(next === 'car' ? 'Đã chuyển sang lộ trình Ô tô.' : 'Đã chuyển sang lộ trình Xe máy.');
     renderLibrary();
   };
-  $('vehCar').onclick = () => {
-    if (getRouteVehicle() === 'car') return;
-    setRouteVehicle('car');
-    renderLibrary();
-  };
-  $('objDistance').onclick = () => {
-    if (getRouteObjective() === 'distance') return;
-    setRouteObjective('distance');
+  $('objToggleBtn').onclick = () => {
+    const next = getRouteObjective() === 'duration' ? 'distance' : 'duration';
+    setRouteObjective(next);
     if (typeof clearCustomRouteOrder === 'function') clearCustomRouteOrder(state.date);
-    renderLibrary();
-  };
-  $('objDuration').onclick = () => {
-    if (getRouteObjective() === 'duration') return;
-    setRouteObjective('duration');
-    if (typeof clearCustomRouteOrder === 'function') clearCustomRouteOrder(state.date);
+    toast(next === 'duration' ? 'Đang tối ưu theo thời gian nhanh nhất.' : 'Đang tối ưu theo quãng đường ngắn nhất.');
     renderLibrary();
   };
   $('startModeBtn').onclick = () => {

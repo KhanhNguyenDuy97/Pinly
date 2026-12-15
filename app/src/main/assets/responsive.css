@@ -55,31 +55,36 @@ body.tab-map .header-menu-btn{display:none!important}
 .settings-toggle{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.5;color:var(--ink);cursor:pointer}
 .settings-toggle input{accent-color:var(--purple);width:18px;height:18px;margin-top:2px;flex-shrink:0}
 
-/* Chế độ Gọn & Chia đôi màn hình */
-.compact header{padding:5px 8px;gap:6px}
-.compact .logo{width:32px;height:32px;font-size:16px;border-radius:9px}
+/* Chế độ Gọn & Chia đôi màn hình (tối ưu tối đa diện tích bản đồ và danh sách trên điện thoại) */
+.compact header{padding:4px 8px;gap:6px}
+.compact .logo{width:30px;height:30px;font-size:15px;border-radius:9px}
 .compact .header-title{font-size:16px}
 .compact .header-btn{width:32px;height:32px;font-size:14px}
 .compact .search{height:34px;border-radius:11px}
 .compact .search input{font-size:12px}
 .compact #explore{padding-bottom:48px}
 .compact .map-wrap{margin:0 6px;border-radius:14px;min-height:140px}
-.compact .map-fabs{right:8px;bottom:94px;gap:6px}
+.compact .map-fabs{right:8px;bottom:92px;gap:6px}
 .compact .map-fab{width:36px;height:36px;font-size:16px}
-.compact .panel{padding:8px 10px;border-radius:16px 16px 0 0;margin-top:6px}
-.compact .place-line{margin-bottom:6px}
+.compact .panel{padding:7px 9px 8px;border-radius:16px 16px 0 0;margin-top:5px}
+.compact .map-route-quick{margin-bottom:5px;padding:3px 4px}
+.compact .mrq-btn{padding:3px 7px;min-height:26px;font-size:10.5px}
+.compact .place-head{margin-bottom:2px}
+.compact .place-sub{margin-bottom:6px}
 .compact #place{font-size:14px}
-.compact .quick-chips{margin-bottom:7px;gap:5px}
+.compact .quick-chips{margin-bottom:6px;gap:5px}
 .compact .setting-chip{padding:5px 6px}
 .compact .primary{padding:11px;font-size:14px}
 .compact nav{height:48px;padding:2px 0}
 .compact nav span{font-size:16px}
 .compact #savedView{padding:4px 8px 56px}
 .compact .library-search{height:36px;border-radius:11px}
-.compact .place-main{padding:8px 6px 8px 11px;gap:3px}
-.compact .place-swipe-wrap{margin:5px 0;border-radius:12px}
+.compact .place-main{padding:7px 5px 7px 8px;gap:2px}
+.compact .place-swipe-wrap{margin:4px 0;border-radius:12px}
 .compact .place-card{border-radius:12px}
-.compact #toast{bottom:54px}
+.compact .drag-handle{width:34px;font-size:15px}
+.compact .place-check-btn{width:25px;height:25px;margin-left:6px;font-size:12px}
+.compact #toast{top:46px}
 
 .split-ui .map-wrap{min-height:110px}
 .split-ui .panel{padding:6px 8px}

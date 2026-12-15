@@ -1,7 +1,7 @@
 // Tự động kiểm tra và cập nhật phiên bản Pinly trực tuyến từ GitHub Releases (miễn phí).
 const SKIPPED_UPDATE_TAG_KEY = 'pinlySkippedUpdateTag';
 
-let appVersionInfo = { versionName: '1.6.3', versionCode: 10, repo: 'KhanhNguyenDuy97/Pinly', releasesUrl: 'https://github.com/KhanhNguyenDuy97/Pinly/releases/latest' };
+let appVersionInfo = { versionName: '1.6.4', versionCode: 11, repo: 'KhanhNguyenDuy97/Pinly', releasesUrl: 'https://github.com/KhanhNguyenDuy97/Pinly/releases/latest' };
 let latestUpdateState = null;
 let updateCheckBusy = false;
 let updateDownloadBusy = false;
