@@ -56,8 +56,9 @@ header{padding:8px 10px;display:flex;align-items:center;gap:8px;background:var(-
 #coords{font:11px monospace;color:var(--muted);white-space:nowrap;flex-shrink:0}
 .copy-btn{width:28px;height:28px;border-radius:8px;background:#f3f0fc;color:var(--purple);font-size:13px;display:grid;place-items:center;flex-shrink:0}
 .copy-btn:active{background:#e4defb}
-.badge{display:none;color:#817a99;background:#eeebf8;border-radius:20px;padding:4px 9px;font-size:10px;font-weight:700;flex-shrink:0}
-.badge.active{color:#137b60;background:#e0f4eb}
+.badge{display:none;align-items:center;gap:3px;color:#817a99;background:#eeebf8;border-radius:20px;padding:4px 9px;font-size:10px;font-weight:700;flex-shrink:0;white-space:nowrap}
+.badge.starting{display:inline-flex;color:#9a5400;background:#fff1db}
+.badge.active{display:inline-flex;color:#137b60;background:#e0f4eb}
 
 /* Hàng chip cài đặt gọn: Dao động + Tự động dừng trên 1 dòng */
 .quick-chips{display:flex;align-items:center;gap:6px;margin-bottom:9px}
@@ -71,8 +72,11 @@ header{padding:8px 10px;display:flex;align-items:center;gap:8px;background:var(-
 .iconbutton{background:white;color:var(--purple);border:1px solid #e5e0f4;border-radius:12px;padding:9px 12px}
 select{border:0;border-radius:10px;padding:7px;background:#eeebf8;color:var(--ink)}
 .primary{background:var(--purple);color:white;border-radius:14px;padding:13px;width:100%;font-weight:750;font-size:15px;box-shadow:0 5px 16px #7360ea30}
+.primary.starting{background:#e5953a;box-shadow:0 5px 16px #e5953a33}
 .primary.stop{background:#e56878;box-shadow:0 5px 16px #e5687833}
 .note{font-size:10px;color:var(--muted);text-align:center;margin-top:6px;line-height:1.4}
+.note.warn-note{color:#b45309;font-weight:650}
+.note.ready-note{color:#137b60;font-weight:650}
 .note:empty{display:none}
 #driftLive{display:none}
 
@@ -128,7 +132,7 @@ a{color:var(--purple)}
         <span class="place-sep">|</span>
         <span id="coords"></span>
       </div>
-      <span id="status" class="badge">● Sẵn sàng</span>
+      <span id="status" class="badge">● Chờ bắt đầu</span>
       <button id="copyCoordsBtn" class="copy-btn" onclick="copyCurrentCoords()" aria-label="Sao chép tọa độ" title="Sao chép tọa độ">❐</button>
     </div>
     <div class="quick-chips">
@@ -170,31 +174,103 @@ a{color:var(--purple)}
 <div id="toast" role="status"></div>
 
 <script src="xlsx.full.min.js"></script><script src="browser.js"></script><script src="map-config.js"></script><script src="leaflet.js"></script><script src="route-coords.js"></script><script src="smart-search.js"></script><script src="library.js"></script><script src="workday.js"></script><script src="import.js"></script><script src="drift.js"></script><script src="real-location.js"></script><script>
-const $=id=>document.getElementById(id);let point=JSON.parse(localStorage.point||'{"lat":10.7769,"lon":106.7009,"name":"Trung tâm TP. Hồ Chí Minh"}'),active=false,pending=false,runningPoint=null;
-let mockStartMs=0,mockTimerInterval=null;
+const $=id=>document.getElementById(id);let point=JSON.parse(localStorage.point||'{"lat":10.7769,"lon":106.7009,"name":"Trung tâm TP. Hồ Chí Minh"}'),active=false,gpsReady=false,sessionState='idle',gpsWarning='',expectReadyNotice=false,lastNotifiedReadySeq=0,pending=false,runningPoint=null;
+let mockStartMs=0,mockTimerInterval=null,statusPollTimer=null;
 function formatClock(sec){const s=Math.max(0,Math.floor(sec||0));return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
+function updateRunningNotice(){
+  const el=$('running');
+  if(!el)return;
+  el.classList.remove('warn-note','ready-note');
+  if(sessionState==='starting'){
+    if(gpsWarning){el.textContent='⚠ '+gpsWarning;el.classList.add('warn-note');}
+    else{el.textContent='Đang xác minh vị trí GPS đã chuyển… Vui lòng đợi ký hiệu ✓ Sẵn sàng.';}
+    return;
+  }
+  if(sessionState==='active'){
+    el.classList.add('ready-note');
+    if(runningPoint&&runningPoint.name!==point.name){
+      el.textContent='✓ GPS đã sẵn sàng tại: '+runningPoint.name+' · Bấm Dừng rồi Bắt đầu để đổi điểm.';
+    }else{
+      el.textContent='✓ Vị trí GPS giả lập đã sẵn sàng.';
+    }
+    return;
+  }
+  el.textContent='';
+}
 function updateStartButtonLabel(){
-  if(!active){$('start').textContent='Bắt đầu';$('status').textContent='● Sẵn sàng';return;}
-  const elapsed=mockStartMs?Math.max(0,(Date.now()-mockStartMs)/1000):0;
-  const clock=formatClock(elapsed);
-  $('start').textContent=`■ Dừng · ${clock}`;
-  $('status').textContent=`● ${clock}`;
+  if(sessionState==='starting'){
+    $('start').textContent='⏳ Đang chuyển GPS…';
+    $('status').textContent='⏳ Đang chuyển GPS…';
+    return;
+  }
+  if(sessionState==='active'&&gpsReady){
+    const elapsed=mockStartMs?Math.max(0,(Date.now()-mockStartMs)/1000):0;
+    const clock=formatClock(elapsed);
+    $('start').textContent=`■ Dừng · ✓ ${clock}`;
+    $('status').textContent=`✓ Sẵn sàng · ${clock}`;
+    return;
+  }
+  $('start').textContent='Bắt đầu';
+  $('status').textContent='● Chờ bắt đầu';
 }
 function syncSessionClock(elapsedSeconds){
-  if(!active)return;
+  if(!active||!gpsReady)return;
   if(Number.isFinite(elapsedSeconds)&&elapsedSeconds>=0){mockStartMs=Date.now()-elapsedSeconds*1000;}
   else if(!mockStartMs){mockStartMs=Date.now();}
   updateStartButtonLabel();
 }
-function copyCurrentCoords(){
-  const text=`${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}`;
-  if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>toast('Đã sao chép tọa độ: '+text)).catch(()=>fallbackCopy(text));}
-  else fallbackCopy(text);
+function syncSessionGpsDetails(state){
+  if(!state||typeof state!=='object')return;
+  gpsWarning=typeof state.warning==='string'?state.warning:'';
+  if(state.gpsReady&&Number.isFinite(state.readySeq)&&state.readySeq>0){
+    if(lastNotifiedReadySeq>0&&state.readySeq>lastNotifiedReadySeq&&(sessionState==='active'||sessionState==='starting')){
+      expectReadyNotice=false;
+      toast('✓ Vị trí GPS giả lập đã sẵn sàng!');
+    }
+    lastNotifiedReadySeq=state.readySeq;
+  }
+  if(sessionState==='starting')updateRunningNotice();
 }
-function fallbackCopy(text){
-  const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();
-  try{document.execCommand('copy');toast('Đã sao chép tọa độ: '+text);}catch(_){toast(text);}
+// Sao chép tin cậy: ưu tiên ClipboardManager gốc của Android để không bao giờ bị lỗi âm thầm trên WebView.
+function copyTextReliable(text,label='tọa độ'){
+  const clean=String(text==null?'':text).trim();
+  if(!clean){toast('Chưa có dữ liệu để sao chép.');return false;}
+  if(window.Android?.copyText){
+    try{
+      if(Android.copyText(clean)){toast(`Đã sao chép ${label}: ${clean}`);return true;}
+    }catch(_){}
+  }
+  if(navigator.clipboard?.writeText){
+    navigator.clipboard.writeText(clean).then(()=>toast(`Đã sao chép ${label}: ${clean}`)).catch(()=>fallbackCopy(clean,label));
+    return true;
+  }
+  return fallbackCopy(clean,label);
+}
+function fallbackCopy(text,label='tọa độ'){
+  const ta=document.createElement('textarea');
+  ta.value=text;ta.setAttribute('readonly','');
+  ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.append(ta);ta.focus();ta.select();ta.setSelectionRange(0,text.length);
+  let ok=false;
+  try{ok=document.execCommand('copy');}catch(_){ok=false;}
   ta.remove();
+  if(ok)toast(`Đã sao chép ${label}: ${text}`);
+  else toast('Không sao chép tự động được. Hãy chọn trực tiếp giá trị để copy.');
+  return ok;
+}
+function readClipboardText(){
+  if(window.Android?.readClipboard){
+    try{return Promise.resolve(String(Android.readClipboard()||''));}catch(_){return Promise.resolve('');}
+  }
+  if(navigator.clipboard?.readText){
+    return navigator.clipboard.readText().catch(()=>'');
+  }
+  return Promise.resolve('');
+}
+function copyCurrentCoords(){
+  const latStr=typeof formatCoordClean==='function'?formatCoordClean(point.lat):point.lat.toFixed(6);
+  const lonStr=typeof formatCoordClean==='function'?formatCoordClean(point.lon):point.lon.toFixed(6);
+  copyTextReliable(`${latStr}, ${lonStr}`,'tọa độ');
 }
 const map = L.map('map', {zoomControl:false, minZoom:2, maxZoom:20, preferCanvas:true, fadeAnimation:false}).setView([point.lat,point.lon],15);
 L.control.zoom({position:'bottomright'}).addTo(map);
@@ -277,16 +353,26 @@ pick(point.lat,point.lon,point.name,false);
 let toastTimer;function toast(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',3600)}
 function modal(html){$('dialog').innerHTML='<button class="close" onclick="document.getElementById(\'dialog\').close()" aria-label="Đóng">×</button>'+html;if(!$('dialog').open)$('dialog').showModal()}
 function manual(){
-  modal('<h2>Đến đúng tọa độ</h2><p>Nhập số thập phân hoặc gõ liền số Việt Nam (vd: <b>216099089</b> và <b>105806949</b>) — ứng dụng tự thêm dấu chấm.</p><input id="lat" type="text" inputmode="decimal" placeholder="Vĩ độ (vd: 21.6099089 hoặc 216099089)" value="'+point.lat+'"><input id="lon" type="text" inputmode="decimal" placeholder="Kinh độ (vd: 105.806949 hoặc 105806949)" value="'+point.lon+'"><p id="manualPreview" class="coord-preview" hidden></p><button class="primary" onclick="applyCoords()">Đặt ghim</button>');
+  const latInit=typeof formatCoordClean==='function'?formatCoordClean(point.lat):point.lat;
+  const lonInit=typeof formatCoordClean==='function'?formatCoordClean(point.lon):point.lon;
+  modal(`<h2>Đến đúng tọa độ</h2><p>Nhập số thập phân, dán từ Google Maps hoặc gõ liền số Việt Nam (vd: <b>216099089</b> và <b>105806949</b>) — ứng dụng tự thêm dấu chấm.</p><label class="coord-field-label" for="lat">Vĩ độ (Latitude)</label><div class="coord-input-row"><input id="lat" type="text" inputmode="decimal" autocomplete="off" placeholder="vd: 21.6099089 hoặc 216099089" value="${latInit}"><button type="button" id="copyLatBtn" class="coord-mini-btn" aria-label="Sao chép vĩ độ" title="Sao chép vĩ độ">❐</button><button type="button" id="clearLatBtn" class="coord-mini-btn" aria-label="Xóa vĩ độ" title="Xóa">×</button></div><label class="coord-field-label" for="lon">Kinh độ (Longitude)</label><div class="coord-input-row"><input id="lon" type="text" inputmode="decimal" autocomplete="off" placeholder="vd: 105.806949 hoặc 105806949" value="${lonInit}"><button type="button" id="copyLonBtn" class="coord-mini-btn" aria-label="Sao chép kinh độ" title="Sao chép kinh độ">❐</button><button type="button" id="clearLonBtn" class="coord-mini-btn" aria-label="Xóa kinh độ" title="Xóa">×</button></div><div class="coord-quick-row"><button type="button" id="copyPairBtn" class="iconbutton">❐ Sao chép cả cặp</button><button type="button" id="pastePairBtn" class="iconbutton">📋 Dán tọa độ</button></div><p id="manualPreview" class="coord-preview" hidden></p><button class="primary" onclick="applyCoords()">Đặt ghim</button>`);
   const latEl=$('lat'), lonEl=$('lon'), prev=$('manualPreview');
+  const applyExtractedPair=(rawText)=>{
+    const pair=typeof extractCoordinatePairFromText==='function'?extractCoordinatePairFromText(rawText):null;
+    if(!pair)return false;
+    latEl.value=pair.latFormatted;
+    lonEl.value=pair.lonFormatted;
+    updatePreview(false);
+    return true;
+  };
   const updatePreview=(commit=false)=>{
-    // Nếu người dùng dán cả cặp 2 số vào 1 ô duy nhất, tự tách ra 2 ô Vĩ độ và Kinh độ.
+    // Nếu người dùng dán cả cặp 2 số (hoặc link Google Maps) vào 1 ô duy nhất, tự tách ra 2 ô Vĩ độ và Kinh độ.
     for(const el of [latEl,lonEl]){
-      const split=el.value.trim().match(/^([+-]?\d+(?:[.,]\d+)?)\s*[,;\s]\s*([+-]?\d+(?:[.,]\d+)?)$/);
-      if(split){latEl.value=split[1];lonEl.value=split[2];break;}
+      if(applyExtractedPair(el.value))break;
     }
     const parsed=parseVietnamLatLonPair(latEl.value,lonEl.value);
-    if(commit&&parsed.valid){
+    // Chỉ tự ghi đè khi thực sự cần chuẩn hóa số liền hoặc đảo trục — tránh phá vùng bôi đen khi người dùng đang copy.
+    if(commit&&parsed.valid&&(parsed.autoFormatted||parsed.swapped)){
       latEl.value=parsed.latFormatted;
       lonEl.value=parsed.lonFormatted;
     }
@@ -297,10 +383,52 @@ function manual(){
       prev.hidden=true;
     }
   };
+  // Chặn dán dính số cũ khi người dùng dán trực tiếp cả cặp tọa độ vào ô đang có sẵn giá trị.
+  const handlePaste=e=>{
+    const pasted=e.clipboardData?.getData('text')||'';
+    if(applyExtractedPair(pasted)){
+      e.preventDefault();
+      toast('Đã tách và điền cặp tọa độ.');
+    }
+  };
+  latEl.addEventListener('paste',handlePaste);
+  lonEl.addEventListener('paste',handlePaste);
   latEl.addEventListener('input',()=>updatePreview(false));
   lonEl.addEventListener('input',()=>updatePreview(false));
   latEl.addEventListener('blur',()=>updatePreview(true));
   lonEl.addEventListener('blur',()=>updatePreview(true));
+
+  $('copyLatBtn').onclick=()=>copyTextReliable(latEl.value,'vĩ độ');
+  $('copyLonBtn').onclick=()=>copyTextReliable(lonEl.value,'kinh độ');
+  $('clearLatBtn').onclick=()=>{latEl.value='';updatePreview(false);latEl.focus();};
+  $('clearLonBtn').onclick=()=>{lonEl.value='';updatePreview(false);lonEl.focus();};
+  $('copyPairBtn').onclick=()=>{
+    const la=latEl.value.trim(), lo=lonEl.value.trim();
+    if(!la||!lo){toast('Chưa có đủ cả hai tọa độ để sao chép.');return;}
+    copyTextReliable(`${la}, ${lo}`,'tọa độ');
+  };
+  $('pastePairBtn').onclick=async()=>{
+    const clip=(await readClipboardText()).trim();
+    if(!clip){toast('Bộ nhớ tạm đang trống.');return;}
+    if(applyExtractedPair(clip)){
+      toast('Đã dán cặp tọa độ từ bộ nhớ tạm.');
+      return;
+    }
+    // Nếu clipboard chỉ là 1 số đơn hợp lệ, tự nhận diện điền vào ô Vĩ độ hoặc Kinh độ phù hợp.
+    const single=normalizeVietnamCoordinate(clip,'auto');
+    if(Number.isFinite(single.value)){
+      if(single.detectedAxis==='lon'||(!latEl.value.trim()?false:lonEl.value.trim()==='')){
+        lonEl.value=single.formatted;
+        toast('Đã dán kinh độ: '+single.formatted);
+      }else{
+        latEl.value=single.formatted;
+        toast('Đã dán vĩ độ: '+single.formatted);
+      }
+      updatePreview(false);
+    }else{
+      toast('Không nhận diện được tọa độ hợp lệ trong bộ nhớ tạm.');
+    }
+  };
 }
 function applyCoords(){
   if(!$('lat').value.trim()||!$('lon').value.trim()){toast('Nhập đủ hai tọa độ.');return}
@@ -318,28 +446,50 @@ function search(){const q=$('query').value.trim();if(q.length<2){toast('Nhập �
 function searchError(s){pending=false;toast(s)}
 let found=[];function results(s){pending=false;found=JSON.parse(s);modal('<h2>Kết quả tìm kiếm</h2><p>Dữ liệu từ dịch vụ địa chỉ của thiết bị.</p>'+ (found.length?found.map((p,i)=>'<button class="item" onclick="choose('+i+')">'+esc(p.name)+'<small>'+p.lat.toFixed(5)+', '+p.lon.toFixed(5)+'</small></button>').join(''):'<p>Không có kết quả. Thử tên thành phố hoặc nhập tọa độ.</p>'))}
 function choose(i){let p=found[i];pick(p.lat,p.lon,p.name);$('dialog').close()}
-function toggle(){if(realLocating)return;if(active){Android.stop();return}runningPoint={...point};localStorage.runningPoint=JSON.stringify(runningPoint);mockStartMs=Date.now();Android.start(point.lat,point.lon,Number($('timer').value),$('driftEnabled').checked?Number($('driftRadius').value):0)}
+function toggle(){if(realLocating)return;if(active){Android.stop();return}runningPoint={...point};localStorage.runningPoint=JSON.stringify(runningPoint);mockStartMs=0;gpsReady=false;gpsWarning='';Android.start(point.lat,point.lon,Number($('timer').value),$('driftEnabled').checked?Number($('driftRadius').value):0)}
+function scheduleStatusPoll(){
+  clearTimeout(statusPollTimer);
+  // Kiểm tra nhanh mỗi 300ms khi đang chờ GPS khóa để báo sẵn sàng gần như tức thì.
+  const delay=sessionState==='starting'?300:1200;
+  statusPollTimer=setTimeout(()=>{Android.status();scheduleStatusPoll();},delay);
+}
 function session(s){
-  const was=active;
+  const prevState=sessionState;
+  const wasActive=active;
+  sessionState=s;
   active=s==='active'||s==='starting';
+  gpsReady=s==='active';
   updateDriftControls(active);
   syncRealLocationControls();
+  if(s==='starting')expectReadyNotice=true;
   if(!active){
     clearDriftOverlay();
+    gpsWarning='';
+    expectReadyNotice=false;
+  }
+  if(!gpsReady){
+    // Chưa chạy bộ đếm thời gian khi GPS chưa xác minh chuyển xong.
     mockStartMs=0;
     if(mockTimerInterval){clearInterval(mockTimerInterval);mockTimerInterval=null;}
   }else if(!mockTimerInterval){
     if(!mockStartMs)mockStartMs=Date.now();
-    mockTimerInterval=setInterval(updateStartButtonLabel,1000);
+    mockTimerInterval=setInterval(updateStartButtonLabel,500);
   }
-  $('status').classList.toggle('active',active);
-  $('start').classList.toggle('stop',active);
+  $('status').classList.toggle('starting',s==='starting');
+  $('status').classList.toggle('active',s==='active');
+  $('start').classList.toggle('starting',s==='starting');
+  $('start').classList.toggle('stop',s==='active');
   updateStartButtonLabel();
-  if(active&&!was){if(!runningPoint)runningPoint=JSON.parse(localStorage.runningPoint||'null');if(runningPoint)record('history',runningPoint)}
-  $('running').textContent=active&&runningPoint&&runningPoint.name!==point.name?'Đang chạy tại: '+runningPoint.name+' · Bấm Dừng rồi Bắt đầu để đổi điểm.':'';
-  if(s==='error')toast('Không thể giả lập. Kiểm tra quyền và ứng dụng vị trí mô phỏng.')
+  if(s==='active'&&expectReadyNotice){
+    expectReadyNotice=false;
+    toast('✓ Vị trí GPS giả lập đã sẵn sàng!');
+  }
+  if(active&&!wasActive){if(!runningPoint)runningPoint=JSON.parse(localStorage.runningPoint||'null');if(runningPoint)record('history',runningPoint)}
+  updateRunningNotice();
+  if(s==='error')toast('Không thể giả lập. Kiểm tra quyền và ứng dụng vị trí mô phỏng.');
+  if(prevState!==s)scheduleStatusPoll();
 }
 function setup(s){modal('<h2>Thiết lập một lần</h2><p>'+esc(s)+'</p><p>1. Mở Cài đặt → Giới thiệu điện thoại → chạm 7 lần vào Số bản dựng.<br>2. Mở Tùy chọn nhà phát triển.<br>3. Chọn ứng dụng vị trí mô phỏng → <b>Pinly</b>.<br>4. Quay lại và bấm Bắt đầu.</p><button class="primary" onclick="Android.settings()">Mở cài đặt Android →</button>')}
 function help(){modal('<h2>Hướng dẫn Pinly ✦</h2><p>Chạm bản đồ, tìm kiếm ở thanh trên cùng hoặc chọn nhà thuốc trong mục <b>Đã lưu</b> rồi bấm <b>Bắt đầu</b>.</p><p><b>Dao động quanh điểm gốc:</b> Khi bật, ứng dụng tự đổi sang một điểm ngẫu nhiên mới sau mỗi 30 giây trong bán kính đã chọn (dưới 30 m), không gọi định vị thật. Hãy chọn chế độ trước khi bấm Bắt đầu.</p><p><b>Các nút nổi trên bản đồ:</b> ◎ lấy vị trí thật · ⌖ nhập tọa độ · ♡ lưu địa điểm.</p><p class="warn">Không root · Không quảng cáo · Không mua trong ứng dụng. Android vẫn đánh dấu vị trí mô phỏng; khả năng chấp nhận tùy thuộc ứng dụng bạn sử dụng.</p><button class="primary" onclick="setup(\'Chọn Pinly làm ứng dụng vị trí mô phỏng.\')">Thiết lập vị trí mô phỏng</button>')}
-$('place').textContent=displayPlace(point);restoreDrift();setInterval(()=>Android.status(),1500);Android.status();if(!localStorage.welcomed){help();localStorage.welcomed='1'}
-</script><script src="responsive.js"></script></body></html>
+$('place').textContent=displayPlace(point);restoreDrift();Android.status();scheduleStatusPoll();if(!localStorage.welcomed){help();localStorage.welcomed='1'}
+</script><script src="updater.js"></script><script src="responsive.js"></script></body></html>

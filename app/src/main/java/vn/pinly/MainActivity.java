@@ -9,7 +9,6 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.location.*;
 import android.provider.Settings;
-import android.util.Rational;
 import android.webkit.*;
 import org.json.*;
 import java.io.*;
@@ -20,7 +19,7 @@ import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
  byte[] pendingExport;
- RealLocationController realLocation; boolean awaitingRealPermission=false; boolean awaitingOverlayPermission=false;
+ RealLocationController realLocation; AppUpdater appUpdater; boolean awaitingRealPermission=false; boolean awaitingOverlayPermission=false;
  WebView web; boolean pageReady=false; final ArrayDeque<String> pendingScripts=new ArrayDeque<>(); final ExecutorService worker=Executors.newSingleThreadExecutor(); final ExecutorService importWorker=Executors.newSingleThreadExecutor();
  @Override public void onCreate(Bundle b){super.onCreate(b); boolean running=false; for(ActivityManager.RunningServiceInfo service:((ActivityManager)getSystemService(ACTIVITY_SERVICE)).getRunningServices(Integer.MAX_VALUE)) if(MockService.class.getName().equals(service.service.getClassName())) running=true; if(!running)getSharedPreferences("session",0).edit().putString("state","idle").apply(); getWindow().setStatusBarColor(0xfff7f6fc);getWindow().setNavigationBarColor(0xfff7f6fc);getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
  WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0);
@@ -33,16 +32,22 @@ public class MainActivity extends Activity {
   public void success(Location location){try{emit("realLocationResult",new JSONObject().put("lat",location.getLatitude()).put("lon",location.getLongitude()).put("accuracy",location.getAccuracy()));}catch(Exception error){emit("realLocationError","Không đọc được vị trí thật.");}}
   public void error(String message){emit("realLocationError",message);}
  });
+ appUpdater=new AppUpdater(this,new AppUpdater.Listener(){
+  public void onCheckResult(JSONObject payload){emit("appUpdateChecked",payload.toString());}
+  public void onDownloadProgress(JSONObject payload){emit("appUpdateProgress",payload.toString());}
+  public void onDownloadError(String message){emit("appUpdateError",message);}
+  public void onNeedInstallPermission(){emit("appUpdateNeedPermission","");}
+  public void onInstallerLaunched(){emit("appUpdateInstallerOpened","");}
+ });
  web.addJavascriptInterface(new Bridge(),"Android"); web.loadUrl("https://appassets.androidplatform.net/index.html"); }
 
  void emit(String fn,Object value){runOnUiThread(()->{if(isFinishing()||isDestroyed())return;String script="if(typeof "+fn+"==='function')"+fn+"("+JSONObject.quote(String.valueOf(value))+")";if(pageReady)web.evaluateJavascript(script,null);else pendingScripts.addLast(script);});}
 
- // Gửi trạng thái chia đôi màn hình, thu nhỏ khung hình và cửa sổ nổi xuống giao diện WebView.
+ // Gửi trạng thái chia đôi màn hình và cửa sổ nổi xuống giao diện WebView.
  void emitWindowMode(){
   try{
    JSONObject state=new JSONObject()
     .put("multiWindow",isInMultiWindowMode())
-    .put("pip",isInPictureInPictureMode())
     .put("overlayActive",OverlayService.active)
     .put("overlayPermission",Settings.canDrawOverlays(this));
    emit("windowModeChanged",state.toString());
@@ -64,9 +69,10 @@ public class MainActivity extends Activity {
    }
   }
   // Khi đã quay lại giao diện toàn màn hình, tự động ẩn cửa sổ nổi hoặc nút tròn nổi.
-  if(!isInPictureInPictureMode() && OverlayService.active){
+  if(OverlayService.active){
    stopService(new Intent(this,OverlayService.class));
   }
+  if(appUpdater!=null)appUpdater.resumePendingInstallIfPermitted(this);
   emitWindowMode();
   // Đồng bộ ngược lại điểm nếu người dùng vừa đổi điểm bằng nút Trước/Sau trên cửa sổ nổi.
   SharedPreferences prefs=getSharedPreferences("quick_state",0);
@@ -87,11 +93,6 @@ public class MainActivity extends Activity {
 
  @Override public void onMultiWindowModeChanged(boolean isInMultiWindowMode, Configuration newConfig){
   super.onMultiWindowModeChanged(isInMultiWindowMode,newConfig);
-  emitWindowMode();
- }
-
- @Override public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig){
-  super.onPictureInPictureModeChanged(isInPictureInPictureMode,newConfig);
   emitWindowMode();
  }
 
@@ -135,7 +136,36 @@ public class MainActivity extends Activity {
  @JavascriptInterface public void settings(){runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));}catch(Exception e){emit("toast","Không mở được cài đặt. Hãy mở Tùy chọn nhà phát triển thủ công.");}});}
  @JavascriptInterface public void openLocationSettings(){runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));}catch(Exception e){emit("toast","Không mở được cài đặt Vị trí. Hãy vào Cài đặt → Vị trí thủ công.");}});}
  @JavascriptInterface public void requestIgnoreBatteryOptimization(){runOnUiThread(()->{try{PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);if(pm!=null&&pm.isIgnoringBatteryOptimizations(getPackageName())){emit("toast","Pinly đã được phép chạy nền không giới hạn pin.");return;}Intent intent=new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName()));startActivity(intent);}catch(Exception e){try{startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}catch(Exception ex){emit("toast","Hãy vào Cài đặt → Ứng dụng → Pinly → Pin → chọn Không hạn chế.");}}});}
- @JavascriptInterface public void status(){emit("session",getSharedPreferences("session",0).getString("state","idle"));emit("sessionDetails",MockService.details);}
+ @JavascriptInterface public void status(){
+  String state;
+  if(MockService.running){
+   state=MockService.gpsReady?"active":"starting";
+  }else{
+   String saved=getSharedPreferences("session",0).getString("state","idle");
+   state="error".equals(saved)?"error":"idle";
+  }
+  emit("session",state);
+  emit("sessionDetails",MockService.details);
+ }
+ @JavascriptInterface public boolean copyText(String text){
+  if(text==null)return false;
+  try{
+   ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+   if(cm==null)return false;
+   cm.setPrimaryClip(ClipData.newPlainText("Pinly coordinates",text));
+   return true;
+  }catch(Exception e){return false;}
+ }
+ @JavascriptInterface public String readClipboard(){
+  try{
+   ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+   if(cm==null||!cm.hasPrimaryClip())return "";
+   ClipData clip=cm.getPrimaryClip();
+   if(clip==null||clip.getItemCount()==0)return "";
+   CharSequence cs=clip.getItemAt(0).coerceToText(MainActivity.this);
+   return cs==null?"":cs.toString();
+  }catch(Exception e){return "";}
+ }
  @JavascriptInterface public void stop(){stopService(new Intent(MainActivity.this,MockService.class));emit("session","idle");}
  @JavascriptInterface public void start(double lat,double lon,int minutes,int driftRadius){runOnUiThread(()->{
  awaitingRealPermission=false;if(realLocation.isPending()){realLocation.cancel();emit("realLocationError","Đã hủy định vị thật để bắt đầu phiên giả lập.");}
@@ -200,21 +230,24 @@ public class MainActivity extends Activity {
   });
  }
 
- // Thu nhỏ ứng dụng về dạng khung hình ngang gọn gàng (16:10), không thừa khoảng trắng.
- @JavascriptInterface public void enterPipMode(){
+ @JavascriptInterface public void requestWindowMode(){runOnUiThread(()->emitWindowMode());}
+
+ @JavascriptInterface public String getAppVersionInfo(){
+  return appUpdater!=null?appUpdater.getCurrentVersionInfo().toString():"{}";
+ }
+ @JavascriptInterface public void checkAppUpdate(boolean manual){
+  if(appUpdater!=null)appUpdater.checkForUpdate(manual);
+ }
+ @JavascriptInterface public void downloadAndInstallUpdate(String apkUrl,long expectedSize){
+  if(appUpdater!=null)appUpdater.downloadAndInstall(MainActivity.this,apkUrl,expectedSize);
+ }
+ @JavascriptInterface public void openReleasePage(String url){
   runOnUiThread(()->{
-   try{
-    PictureInPictureParams pip=new PictureInPictureParams.Builder()
-     .setAspectRatio(new Rational(16,10))
-     .build();
-    enterPictureInPictureMode(pip);
-   }catch(Exception e){
-    emit("toast","Thiết bị chưa hỗ trợ thu nhỏ khung hình, hãy dùng Cửa sổ nổi.");
-   }
+   String target=AppUpdater.isTrustedDownloadUrl(url)?url:AppUpdater.RELEASES_PAGE_URL;
+   try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(target)));}
+   catch(Exception e){emit("toast","Không mở được trình duyệt tải bản cập nhật.");}
   });
  }
-
- @JavascriptInterface public void requestWindowMode(){runOnUiThread(()->emitWindowMode());}
 
  // Tính tuyến đường bộ thực tế:
  // - mode="trip": gọi ma trận đường bộ thực tế (/table) -> giải tối ưu tuyệt đối bằng RouteOptimizer -> vẽ đường thật (/route).
@@ -442,5 +475,5 @@ public class MainActivity extends Activity {
    .put("order",order)
    .put("geometry",geometryOut);
  }
- @Override protected void onDestroy(){super.onDestroy();awaitingRealPermission=false;if(realLocation!=null)realLocation.cancel();worker.shutdownNow();importWorker.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();}
+ @Override protected void onDestroy(){super.onDestroy();awaitingRealPermission=false;if(realLocation!=null)realLocation.cancel();if(appUpdater!=null)appUpdater.shutdown();worker.shutdownNow();importWorker.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();}
 }

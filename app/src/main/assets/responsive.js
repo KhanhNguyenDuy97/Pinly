@@ -1,6 +1,6 @@
 const LAYOUT_MODE_KEY = 'pinlyLayoutMode';
 
-let nativeWindowMode = { multiWindow: false, pip: false, overlayActive: false, overlayPermission: false };
+let nativeWindowMode = { multiWindow: false, overlayActive: false, overlayPermission: false };
 
 function getLayoutMode() {
   const mode = localStorage.getItem(LAYOUT_MODE_KEY);
@@ -16,13 +16,11 @@ function setLayoutMode(mode) {
 function updateCompact() {
   const mode = getLayoutMode();
   const isSystemSplit = Boolean(nativeWindowMode.multiWindow);
-  const isPip = Boolean(nativeWindowMode.pip);
-  const compact = isPip || isSystemSplit || mode === 'split' || (mode === 'auto' && (innerHeight <= 650 || innerWidth <= 440));
+  const compact = isSystemSplit || mode === 'split' || (mode === 'auto' && (innerHeight <= 650 || innerWidth <= 440));
   const splitUi = isSystemSplit || mode === 'split';
 
   document.body.classList.toggle('compact', compact);
   document.body.classList.toggle('split-ui', splitUi);
-  document.body.classList.toggle('pip-mode', isPip);
 
   setTimeout(() => map.invalidateSize(), 50);
 }
@@ -104,16 +102,6 @@ function openPopupMode(collapsed = false) {
   }
 }
 
-function openPipMode() {
-  syncNativeQuickState();
-  if (window.Android?.enterPipMode) {
-    if ($('dialog').open) $('dialog').close();
-    Android.enterPipMode();
-  } else {
-    toast('Chế độ thu nhỏ khung hình chỉ hoạt động trên ứng dụng Android.');
-  }
-}
-
 function openSettings() {
   const mode = getLayoutMode();
   const autoDate = typeof isAutoWorkdayEnabled === 'function' ? isAutoWorkdayEnabled() : true;
@@ -136,13 +124,10 @@ function openSettings() {
 
     <div class="settings-group">
       <h3>Thu nhỏ dạng cửa sổ nổi</h3>
-      <p class="settings-hint">Khi bấm Bắt đầu hoặc thu gọn thành nút tròn nổi, đồng hồ sẽ tự đếm phút:giây trực tiếp trên màn hình.</p>
+      <p class="settings-hint">Khi GPS đã chuyển sẵn sàng, đồng hồ sẽ tự đếm phút:giây trực tiếp trên cửa sổ nổi hoặc nút tròn.</p>
       <div class="settings-actions">
         <button type="button" id="settingsOverlayToggle" class="primary">${nativeWindowMode.overlayActive ? 'Đóng cửa sổ nổi đang bật' : 'Mở cửa sổ nổi điều khiển nhanh'}</button>
-        <div class="settings-row-2">
-          <button type="button" id="settingsBubbleBtn" class="iconbutton">♥ Thu thành nút tròn</button>
-          <button type="button" id="settingsPipBtn" class="iconbutton">⧉ Thu nhỏ khung hình</button>
-        </div>
+        <button type="button" id="settingsBubbleBtn" class="iconbutton" style="width:100%">♥ Thu thành nút tròn</button>
       </div>
     </div>
 
@@ -162,6 +147,16 @@ function openSettings() {
         <button type="button" class="iconbutton" onclick="Android.openLocationSettings()">Cài đặt Vị trí</button>
       </div>
       <p class="settings-hint">Mẹo trong <b>Cài đặt Vị trí</b>: vào <i>Dịch vụ vị trí</i> → tắt <b>Độ chính xác vị trí của Google</b> và tắt <b>Quét Wi-Fi / Bluetooth</b>.</p>
+    </div>
+
+    <div class="settings-group">
+      <h3>Cập nhật ứng dụng trực tuyến</h3>
+      <p class="settings-hint">Phiên bản hiện tại: <b>Pinly v${esc(typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionName : '1.6.2')}</b> (Mã ${esc(typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionCode : 9)}).</p>
+      <p id="settingsUpdateStatus" class="settings-hint">Tự động kiểm tra bản mới miễn phí từ GitHub Releases.</p>
+      <div class="settings-actions">
+        <button type="button" id="settingsInstallUpdateBtn" class="primary" hidden>⬇ Cập nhật ngay</button>
+        <button type="button" id="settingsCheckUpdateBtn" class="iconbutton" style="width:100%">↻ Kiểm tra cập nhật</button>
+      </div>
     </div>
 
     <div class="settings-group">
@@ -192,11 +187,23 @@ function openSettings() {
     }
   };
   $('settingsBubbleBtn').onclick = () => openPopupMode(true);
-  $('settingsPipBtn').onclick = () => openPipMode();
   $('settingsAutoWorkday').onchange = e => {
     if (typeof setAutoWorkdayEnabled === 'function') setAutoWorkdayEnabled(e.target.checked);
     toast(e.target.checked ? `Đã bật tự nhận diện ngày hôm nay (${today}).` : 'Đã tắt tự lọc ngày làm việc.');
   };
+  if ($('settingsCheckUpdateBtn')) {
+    $('settingsCheckUpdateBtn').onclick = () => {
+      if (typeof checkForAppUpdate === 'function') checkForAppUpdate(true);
+    };
+  }
+  if ($('settingsInstallUpdateBtn')) {
+    $('settingsInstallUpdateBtn').onclick = () => {
+      if (typeof openUpdateModal === 'function' && typeof latestUpdateState !== 'undefined' && latestUpdateState?.hasUpdate) {
+        openUpdateModal(latestUpdateState);
+      }
+    };
+  }
+  if (typeof refreshSettingsUpdateCard === 'function') refreshSettingsUpdateCard();
 }
 
 window.addEventListener('resize', updateCompact);

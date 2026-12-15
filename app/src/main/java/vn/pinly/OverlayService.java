@@ -3,6 +3,8 @@ package vn.pinly;
 import android.Manifest;
 import android.app.AppOpsManager;
 import android.app.Service;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -51,12 +53,15 @@ public class OverlayService extends Service {
  private TextView toggleBtn;
 
  private boolean collapsed = false;
+ private long lastNotifiedReadySeq = 0L;
+ private boolean pulseOn = false;
  private final Handler handler = new Handler(Looper.getMainLooper());
  private final Runnable refreshTask = new Runnable() {
   @Override
   public void run() {
+   pulseOn = !pulseOn;
    refreshUi();
-   handler.postDelayed(this, 500);
+   handler.postDelayed(this, 250);
   }
  };
 
@@ -81,7 +86,8 @@ public class OverlayService extends Service {
  }
 
  private long currentElapsedSeconds() {
-  if (!MockService.running || MockService.startedAtElapsed <= 0L) return 0L;
+  // Chỉ đếm thời gian sau khi hệ thống GPS đã thực sự xác minh chuyển sang tọa độ giả lập.
+  if (!MockService.running || !MockService.gpsReady || MockService.startedAtElapsed <= 0L) return 0L;
   return Math.max(0L, (SystemClock.elapsedRealtime() - MockService.startedAtElapsed) / 1000L);
  }
 
@@ -93,6 +99,7 @@ public class OverlayService extends Service {
    return;
   }
   active = true;
+  lastNotifiedReadySeq = MockService.readySeq;
   windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
   buildOverlayView();
   DisplayMetrics dm = getResources().getDisplayMetrics();
@@ -114,7 +121,7 @@ public class OverlayService extends Service {
    return;
   }
   refreshUi();
-  handler.postDelayed(refreshTask, 500);
+  handler.postDelayed(refreshTask, 250);
  }
 
  @Override
@@ -208,6 +215,8 @@ public class OverlayService extends Service {
   placeMeta.setTextColor(0xFF7B7891);
   placeMeta.setTextSize(11);
   placeMeta.setPadding(0, dp(3), 0, dp(8));
+  // Chạm vào dòng tọa độ trên cửa sổ nổi để sao chép nhanh vào bộ nhớ tạm Android.
+  placeMeta.setOnClickListener(v -> copyOverlayCoords());
   body.addView(placeMeta);
 
   // Hàng chuyển nhanh điểm trước / điểm sau trong tuyến hôm nay.
@@ -334,6 +343,27 @@ public class OverlayService extends Service {
   return getSharedPreferences("quick_state", 0);
  }
 
+ private String formatCoordClean(double value) {
+  if (!Double.isFinite(value)) return "";
+  return new java.math.BigDecimal(String.format(Locale.US, "%.7f", value))
+   .stripTrailingZeros()
+   .toPlainString();
+ }
+
+ private void copyOverlayCoords() {
+  SharedPreferences prefs = quickPrefs();
+  try {
+   double lat = Double.parseDouble(prefs.getString("lat", "10.7769"));
+   double lon = Double.parseDouble(prefs.getString("lon", "106.7009"));
+   String text = formatCoordClean(lat) + ", " + formatCoordClean(lon);
+   ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+   if (cm != null) {
+    cm.setPrimaryClip(ClipData.newPlainText("Pinly coordinates", text));
+    Toast.makeText(this, "Đã sao chép tọa độ: " + text, Toast.LENGTH_SHORT).show();
+   }
+  } catch (Exception ignored) {}
+ }
+
  private void stepRoute(int delta) {
   SharedPreferences prefs = quickPrefs();
   String raw = prefs.getString("routeJson", "[]");
@@ -413,6 +443,7 @@ public class OverlayService extends Service {
   if (rootView == null) return;
   SharedPreferences prefs = quickPrefs();
   boolean isRunning = MockService.running;
+  boolean isGpsReady = isRunning && MockService.gpsReady;
   String name = prefs.getString("name", "Chưa chọn địa điểm");
   String code = prefs.getString("code", "");
   String displayName = (code != null && !code.isEmpty() ? "[" + code + "] " : "") + name;
@@ -423,22 +454,45 @@ public class OverlayService extends Service {
   } catch (Exception ignored) {}
 
   placeTitle.setText(displayName);
-  placeMeta.setText(String.format(Locale.US, "%.5f, %.5f", lat, lon));
+  String warning = isRunning && !isGpsReady ? MockService.verifyWarning : "";
+  if (warning != null && !warning.isEmpty()) {
+   placeMeta.setTextColor(0xFFC25E00);
+   placeMeta.setText("⚠ " + warning);
+  } else {
+   placeMeta.setTextColor(0xFF7B7891);
+   placeMeta.setText(String.format(Locale.US, "%.5f, %.5f ❐", lat, lon));
+  }
 
-  if (isRunning) {
+  if (isGpsReady) {
+   // Báo 1 lần ngay khoảnh khắc GPS xác minh đã chuyển sang tọa độ giả lập.
+   long seq = MockService.readySeq;
+   if (seq > lastNotifiedReadySeq) {
+    lastNotifiedReadySeq = seq;
+    Toast.makeText(this, "✓ Vị trí GPS đã sẵn sàng: " + displayName, Toast.LENGTH_SHORT).show();
+   }
    String timerText = formatMinutesSeconds(currentElapsedSeconds());
-   statusDot.setTextColor(0xFF7CF5C4);
-   statusLabel.setText(" Pinly · " + timerText);
-   toggleBtn.setText("■ Dừng · " + timerText);
+   statusDot.setTextColor(0xFF4ADE80);
+   statusLabel.setText(" ✓ Sẵn sàng · " + timerText);
+   toggleBtn.setText("■ Dừng · ✓ " + timerText);
    toggleBtn.setBackground(roundedBox(0xFFE56878, 12, 0, 0));
-   // Nút tròn đếm phút:giây tông đen trắng tối giản, độ trong suốt cao.
+   // Nút tròn đếm phút:giây với viền xanh lá báo GPS đã sẵn sàng.
    bubbleView.setText(timerText);
    bubbleView.setTextSize(12);
-   bubbleView.setTextColor(0xEBFFFFFF);
-   bubbleView.setBackground(roundedBox(0x52000000, 26, 0x66FFFFFF, 1));
+   bubbleView.setTextColor(0xF5FFFFFF);
+   bubbleView.setBackground(roundedBox(0x66000000, 26, 0xCC4ADE80, 2));
+  } else if (isRunning) {
+   // Đang đẩy tín hiệu và chờ GPS hệ thống xác minh đã chuyển xong (chưa chạy đồng hồ).
+   statusDot.setTextColor(pulseOn ? 0xFFF7B955 : 0xFFFFE082);
+   statusLabel.setText(" Đang chuyển GPS…");
+   toggleBtn.setText("⏳ Đang chuyển GPS…");
+   toggleBtn.setBackground(roundedBox(0xFFE5953A, 12, 0, 0));
+   bubbleView.setText("…");
+   bubbleView.setTextSize(18);
+   bubbleView.setTextColor(0xFFFDE68A);
+   bubbleView.setBackground(roundedBox(0x66000000, 26, 0xCCF7B955, 2));
   } else {
    statusDot.setTextColor(0xFFE0DAFF);
-   statusLabel.setText(" Pinly · Sẵn sàng");
+   statusLabel.setText(" Pinly · Chờ bắt đầu");
    toggleBtn.setText("Bắt đầu");
    toggleBtn.setBackground(roundedBox(0xFF7360EA, 12, 0, 0));
    bubbleView.setText("♥");

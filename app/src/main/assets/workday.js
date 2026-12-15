@@ -113,7 +113,9 @@ function exportResult(message){toast(message);}
 function editPlace(place,isNew=false){
   const identity=workIdentity(place);
   const defaultDate=place.workDate||(isNew?todayWorkDate():'');
-  modal(`<h2>${isNew?'Lưu địa điểm':'Sửa địa điểm'}</h2><label>Ngày làm việc (DD/MM/YYYY)<input id="editDate" placeholder="DD/MM/YYYY" value="${esc(defaultDate)}"></label><label>Code khách hàng<input id="editCode" maxlength="100" value="${esc(place.code||'')}"></label><label>Tên khách hàng<input id="editName" maxlength="200" value="${esc(place.name)}"></label><label>Kinh độ (vd: 105.806949 hoặc 105806949)<input id="editLon" type="text" inputmode="decimal" value="${place.lon}"></label><label>Vĩ độ (vd: 21.6099089 hoặc 216099089)<input id="editLat" type="text" inputmode="decimal" value="${place.lat}"></label><button id="editFromPin" class="iconbutton">⌖ Cập nhật theo ghim hiện tại trên bản đồ</button><p id="editError" role="alert"></p><button id="editConfirm" class="primary">Lưu thay đổi</button>`);
+  const lonText=typeof formatCoordClean==='function'?formatCoordClean(place.lon):place.lon;
+  const latText=typeof formatCoordClean==='function'?formatCoordClean(place.lat):place.lat;
+  modal(`<h2>${isNew?'Lưu địa điểm':'Sửa địa điểm'}</h2><label>Ngày làm việc (DD/MM/YYYY)<input id="editDate" placeholder="DD/MM/YYYY" value="${esc(defaultDate)}"></label><label>Code khách hàng<input id="editCode" maxlength="100" value="${esc(place.code||'')}"></label><label>Tên khách hàng<input id="editName" maxlength="200" value="${esc(place.name)}"></label><label>Kinh độ (vd: 105.806949 hoặc 105806949)<div class="coord-input-row"><input id="editLon" type="text" inputmode="decimal" value="${lonText}"><button type="button" id="editCopyLon" class="coord-mini-btn" aria-label="Sao chép kinh độ" title="Sao chép kinh độ">❐</button><button type="button" id="editClearLon" class="coord-mini-btn" aria-label="Xóa kinh độ" title="Xóa">×</button></div></label><label>Vĩ độ (vd: 21.6099089 hoặc 216099089)<div class="coord-input-row"><input id="editLat" type="text" inputmode="decimal" value="${latText}"><button type="button" id="editCopyLat" class="coord-mini-btn" aria-label="Sao chép vĩ độ" title="Sao chép vĩ độ">❐</button><button type="button" id="editClearLat" class="coord-mini-btn" aria-label="Xóa vĩ độ" title="Xóa">×</button></div></label><div class="coord-quick-row"><button type="button" id="editCopyPair" class="iconbutton">❐ Sao chép tọa độ</button><button type="button" id="editFromPin" class="iconbutton">⌖ Lấy theo ghim</button></div><p id="editError" role="alert"></p><button id="editConfirm" class="primary">Lưu thay đổi</button>`);
   const formatEditFields=()=>{
     if(typeof normalizeVietnamCoordinate!=='function')return;
     const lonRes=normalizeVietnamCoordinate($('editLon').value,'lon');
@@ -121,9 +123,31 @@ function editPlace(place,isNew=false){
     if(lonRes.autoFormatted&&Number.isFinite(lonRes.value))$('editLon').value=lonRes.formatted;
     if(latRes.autoFormatted&&Number.isFinite(latRes.value))$('editLat').value=latRes.formatted;
   };
+  // Hỗ trợ dán cả cặp tọa độ vào ô Kinh độ hoặc Vĩ độ
+  const handleEditPaste=e=>{
+    const pasted=e.clipboardData?.getData('text')||'';
+    const pair=typeof extractCoordinatePairFromText==='function'?extractCoordinatePairFromText(pasted):null;
+    if(pair){
+      e.preventDefault();
+      $('editLat').value=pair.latFormatted;
+      $('editLon').value=pair.lonFormatted;
+      toast('Đã điền cặp tọa độ từ bộ nhớ tạm.');
+    }
+  };
+  $('editLon').addEventListener('paste',handleEditPaste);
+  $('editLat').addEventListener('paste',handleEditPaste);
   $('editLon').addEventListener('blur',formatEditFields);
   $('editLat').addEventListener('blur',formatEditFields);
-  $('editFromPin').onclick=()=>{$('editLon').value=point.lon;$('editLat').value=point.lat;};
+  $('editCopyLon').onclick=()=>{const v=$('editLon').value.trim();if(v)copyTextReliable(v,'kinh độ');};
+  $('editCopyLat').onclick=()=>{const v=$('editLat').value.trim();if(v)copyTextReliable(v,'vĩ độ');};
+  $('editClearLon').onclick=()=>{$('editLon').value='';$('editLon').focus();};
+  $('editClearLat').onclick=()=>{$('editLat').value='';$('editLat').focus();};
+  $('editCopyPair').onclick=()=>{
+    const la=$('editLat').value.trim(), lo=$('editLon').value.trim();
+    if(la&&lo)copyTextReliable(`${la}, ${lo}`,'tọa độ');
+    else toast('Chưa có đủ tọa độ để sao chép.');
+  };
+  $('editFromPin').onclick=()=>{$('editLon').value=typeof formatCoordClean==='function'?formatCoordClean(point.lon):point.lon;$('editLat').value=typeof formatCoordClean==='function'?formatCoordClean(point.lat):point.lat;};
   $('editConfirm').onclick=()=>{
     formatEditFields();
     const date=workDate($('editDate').value),name=$('editName').value.trim(),code=$('editCode').value.trim(),coords=coordinatePair($('editLon').value,$('editLat').value);

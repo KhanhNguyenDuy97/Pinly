@@ -73,15 +73,24 @@ body.tab-map .header-menu-btn{display:none!important}
 dialog input{font-size:16px}
 dialog label{font-size:12px}
 
-/* Chế độ Thu nhỏ khung hình (PiP) ngang tối giản đen trắng, không lặp đồng hồ, không thừa khoảng trắng */
-.pip-mode{background:#141418!important}
-.pip-mode header,.pip-mode .map-wrap,.pip-mode nav,.pip-mode #savedView,.pip-mode .quick-chips,.pip-mode .copy-btn,.pip-mode .note,.pip-mode #start{display:none!important}
-.pip-mode #explore{display:flex!important;padding:0!important;height:100dvh;background:#141418}
-.pip-mode .panel{flex:1;margin:0;border:0;border-radius:0;background:#141418;box-shadow:none;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:8px 12px}
-.pip-mode .place-line{flex-direction:column;align-items:center;justify-content:center;gap:4px;margin:0;width:100%}
-.pip-mode .badge{display:inline-block;order:-1;background:transparent!important;color:#ffffff!important;font:700 24px/1.1 monospace;letter-spacing:.5px;padding:0;margin-bottom:2px}
-.pip-mode .badge.active{color:#ffffff!important}
-.pip-mode .place-summary{flex-direction:column;align-items:center;gap:2px;width:100%}
-.pip-mode .place-sep{display:none}
-.pip-mode #place{color:#f2f2f7;font-size:12px;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pip-mode #coords{color:#9a9aa6;font-size:10px}
+/* Hàng ô nhập tọa độ kèm nút sao chép / xóa nhanh và hàng nút tiện ích */
+.coord-field-label{display:block;font-size:11px;font-weight:700;color:#66607e;margin:8px 0 3px}
+.coord-input-row{display:flex;align-items:center;gap:6px;margin:0 0 6px}
+.coord-input-row input{flex:1;min-width:0;margin:0!important}
+.coord-mini-btn{width:40px;height:44px;border-radius:11px;background:#f2effc;color:var(--purple);border:1px solid #e2dcf5;font-size:15px;font-weight:700;display:grid;place-items:center;flex-shrink:0}
+.coord-mini-btn:active{background:#e4defb;transform:scale(.96)}
+.coord-quick-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 10px}
+.coord-quick-row .iconbutton{font-size:12px;font-weight:650;padding:9px 8px;min-height:40px}
+
+/* Giao diện cập nhật trực tuyến & chấm thông báo trên tab Thiết lập */
+#navSettings{position:relative}
+#navSettings.has-update::after{content:'';position:absolute;top:5px;right:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 2px white}
+.update-ready-text{color:#137b60!important;font-weight:650}
+.update-version-pill{display:inline-flex;align-items:center;gap:6px;background:#f1edff;color:#4f3dd1;border:1px solid #dfd7fb;border-radius:12px;padding:6px 11px;font-size:12px;margin:2px 0 10px}
+.update-version-pill small{color:#6e678f;font-size:11px}
+.update-notes-box{background:#f7f5fd;border:1px solid #e9e4f8;border-radius:13px;padding:10px 12px;font-size:12px;line-height:1.55;color:#3c3757;max-height:160px;overflow-y:auto;margin:0 0 10px;overflow-wrap:anywhere}
+.update-progress-wrap{margin:8px 0 10px}
+.update-progress-track{height:8px;border-radius:999px;background:#eae5f8;overflow:hidden}
+.update-progress-bar{height:100%;width:0%;background:linear-gradient(90deg,#7360ea,#4ade80);border-radius:999px;transition:width .2s ease}
+.update-progress-text{font-size:11px;color:#5a5475;margin-top:5px;font-weight:600}
+.update-safe-hint{margin:4px 0 10px!important;color:#137b60!important;font-size:11px!important;font-weight:650}

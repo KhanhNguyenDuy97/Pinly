@@ -25,7 +25,10 @@ function clearDriftOverlay() {
 }
 function sessionDetails(raw) {
   let state;try{state=JSON.parse(raw)}catch(_){return;}
-  if(active&&Number.isFinite(state.elapsedSeconds)&&typeof syncSessionClock==='function'){
+  if(typeof syncSessionGpsDetails==='function'){
+    syncSessionGpsDetails(state);
+  }
+  if(active&&state.gpsReady&&Number.isFinite(state.elapsedSeconds)&&typeof syncSessionClock==='function'){
     syncSessionClock(state.elapsedSeconds);
   }
   if(!active||!state.radius){clearDriftOverlay();return;}

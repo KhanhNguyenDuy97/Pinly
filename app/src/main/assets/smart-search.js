@@ -230,9 +230,13 @@ function removeSearchHistory(query) {
   try { localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(next)); } catch (_) {}
 }
 
-// Parse direct coordinate input like "21.60582, 105.81992", "216099089 105806949", or swapped VN pairs.
+// Parse direct coordinate input like "21.60582, 105.81992", "21.60°N 105.81°E", Google Maps URL, "216099089 105806949", or swapped VN pairs.
 function parseDirectCoordinates(raw) {
   const s = String(raw || '').trim();
+  if (typeof extractCoordinatePairFromText === 'function') {
+    const extracted = extractCoordinatePairFromText(s);
+    if (extracted) return extracted;
+  }
   const match = s.match(/^([+-]?\d+(?:[.,]\d+)?)\s*[,;\s]\s*([+-]?\d+(?:[.,]\d+)?)$/);
   if (!match) return null;
   if (typeof parseVietnamLatLonPair === 'function') {

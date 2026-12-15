@@ -85,14 +85,32 @@ function applyCustomRouteOrder(rows, dateStr) {
   });
 }
 
-// Chuẩn hóa 1 giá trị tọa độ, tự động chèn dấu chấm thập phân cho dữ liệu Việt Nam (vd: 216099089 -> 21.6099089, 105806949 -> 105.806949).
+// Chuẩn hóa 1 giá trị tọa độ, hỗ trợ ký hiệu độ/hướng (° N S E W), dấu ngoặc và tự động chèn dấu chấm cho dữ liệu Việt Nam (vd: 216099089 -> 21.6099089, 105806949 -> 105.806949).
 function normalizeVietnamCoordinate(raw, axis = 'auto') {
-  const text = String(raw == null ? '' : raw).trim();
-  if (!text) return { value: NaN, formatted: '', autoFormatted: false, detectedAxis: null };
+  const original = String(raw == null ? '' : raw).trim();
+  if (!original) return { value: NaN, formatted: '', autoFormatted: false, detectedAxis: null };
 
-  const cleaned = text.replace(/\s+/g, '').replace(',', '.');
+  // Xác định dấu âm nếu có hướng Nam (S) hoặc Tây (W)
+  const dirMatch = original.match(/[°º]?\s*([NSEWnsew])\s*$/);
+  const dirLetter = dirMatch ? dirMatch[1].toUpperCase() : '';
+  const signFromDir = (dirLetter === 'S' || dirLetter === 'W') ? -1 : 1;
+
+  // Lọc bỏ nhãn thừa (lat:, lon:, vĩ độ:, kinh độ:), ký hiệu độ °, ngoặc, dấu nháy và chữ hướng
+  let cleaned = original
+    .replace(/^(?:lat(?:itude)?|lon(?:gitude)?|lng|v[ĩi]\s*[đd][ộo]|kinh\s*[đd][ộo]|[xy])\s*[:=]\s*/i, '')
+    .replace(/[°º'"()\[\]]/g, '')
+    .replace(/[NSEWnsew]\s*$/g, '')
+    .replace(/\s+/g, '')
+    .replace(',', '.');
+
+  if (!cleaned) return { value: NaN, formatted: '', autoFormatted: false, detectedAxis: null };
+
   const hasDecimal = cleaned.includes('.');
-  const direct = Number(cleaned);
+  let direct = Number(cleaned);
+  if (Number.isFinite(direct) && signFromDir < 0 && direct > 0) {
+    direct = -direct;
+    cleaned = String(direct);
+  }
 
   if (hasDecimal && Number.isFinite(direct)) {
     const validForAxis = axis === 'lat' ? Math.abs(direct) <= 90 : Math.abs(direct) <= 180;
@@ -150,6 +168,44 @@ function normalizeVietnamCoordinate(raw, axis = 'auto') {
   }
 
   return { value: NaN, formatted: cleaned, autoFormatted: false, detectedAxis: null };
+}
+
+// Bóc tách cặp tọa độ từ chuỗi sao chép thực tế: "21.59, 105.83", "21.59°N 105.83°E", "(21.59; 105.83)", "Lat: 21.59 Lon: 105.83", link Google Maps (@lat,lon hoặc ?q=lat,lon), tab từ Excel, hoặc 2 số liền Việt Nam.
+function extractCoordinatePairFromText(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return null;
+
+  // Trường hợp 1: Liên kết Google Maps dạng @lat,lon hoặc ?q=lat,lon hoặc query=lat,lon hoặc ll=lat,lon
+  const urlMatch = s.match(/(?:@|[?&](?:q|query|ll|destination)=|\/place\/)([+-]?\d{1,3}\.\d+)\s*,\s*([+-]?\d{1,3}\.\d+)/i);
+  if (urlMatch) {
+    const parsed = parseVietnamLatLonPair(urlMatch[1], urlMatch[2]);
+    if (parsed.valid) return parsed;
+  }
+
+  // Trường hợp 2: Chuỗi có nhãn hoặc cặp số phân tách bởi dấu phẩy, chấm phẩy, gạch đứng, tab, xuống dòng hoặc khoảng trắng
+  const cleaned = s
+    .replace(/^(?:tọa\s*[đd][ộo]|coords?|coordinates?)\s*[:=]\s*/i, '')
+    .replace(/(?:lat(?:itude)?|lon(?:gitude)?|lng|v[ĩi]\s*[đd][ộo]|kinh\s*[đd][ộo])\s*[:=]\s*/gi, ' ')
+    .replace(/[()\[\]"']/g, ' ')
+    .trim();
+
+  // Tách 2 token số có thể đi kèm dấu thập phân chấm/phẩy (khi phân tách bằng khoảng trắng/chấm phẩy/xuống dòng) hoặc dấu độ/hướng (kể cả khi đảo ngược E/N)
+  const pairRegex = /^([+-]?\d+(?:[.,]\d+)?\s*[°º]?\s*[NSEWnsew]?)\s*[,;|\t\r\n/]+\s*([+-]?\d+(?:[.,]\d+)?\s*[°º]?\s*[NSEWnsew]?)$|^([+-]?\d+(?:[.,]\d+)?\s*[°º]?\s*[NSEWnsew]?)\s+([+-]?\d+(?:[.,]\d+)?\s*[°º]?\s*[NSEWnsew]?)$/;
+  const match = cleaned.match(pairRegex);
+  if (match) {
+    const rawA = match[1] || match[3];
+    const rawB = match[2] || match[4];
+    const parsed = parseVietnamLatLonPair(rawA, rawB);
+    if (parsed.valid) return parsed;
+  }
+
+  return null;
+}
+
+// Định dạng tọa độ giữ độ chính xác sạch (tối đa 7 chữ số thập phân, bỏ số 0 thừa ở cuối).
+function formatCoordClean(num) {
+  if (!Number.isFinite(num)) return '';
+  return Number(num.toFixed(7)).toString();
 }
 
 // Chuẩn hóa một cặp (vĩ độ, kinh độ) — tự chèn dấu chấm Việt Nam và tự sửa kể cả khi gõ đảo ngược không dấu chấm.
