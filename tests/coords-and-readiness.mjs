@@ -86,18 +86,37 @@ assert.ok(updaterJs.includes('downloadAndInstallUpdate'), 'updater.js phải g�
 assert.ok(responsiveJs.includes('settingsCheckUpdateBtn'), 'Thiết lập phải có nút Kiểm tra cập nhật');
 assert.ok(indexHtml.includes('updater.js'), 'index.html phải nạp updater.js');
 
+let modalOpens = 0, toastCount = 0;
+const fakeDialog = { open: false, close() { this.open = false; }, addEventListener() {} };
+const fakeBtn = { onclick: null, disabled: false, textContent: '', hidden: false, classList: { toggle() {}, add() {}, remove() {} } };
 const updaterCtx = {
   window: {},
   localStorage: { getItem: () => '', setItem: () => {} },
   setTimeout: () => 0,
-  $: () => null,
+  $: id => (id === 'dialog' ? fakeDialog : fakeBtn),
   esc: s => String(s),
-  Number, String, Math, JSON
+  modal: () => { modalOpens++; fakeDialog.open = true; },
+  toast: () => { toastCount++; },
+  Number, String, Math, JSON, Date
 };
 vm.createContext(updaterCtx);
 vm.runInContext(updaterJs, updaterCtx, { filename: 'updater.js' });
 assert.equal(updaterCtx.formatApkSize(541619), '529 KB');
 assert.equal(updaterCtx.formatApkSize(2 * 1024 * 1024), '2,0 MB');
 assert.ok(!updaterCtx.formatReleaseNotes('### Pinly 1.6.2\n- Sua loi copy\n- Tai truc tiep tep APK: https://github.com/x').includes('Tai truc tiep tep APK'));
+
+// Khi mở app tự check: không có bản mới hoặc mất mạng -> im lặng bỏ qua (0 popup, 0 toast).
+updaterCtx.appUpdateChecked(JSON.stringify({ ok: true, manual: false, hasUpdate: false, currentVersion: '1.6.5', latestVersion: '1.6.5' }));
+updaterCtx.appUpdateChecked(JSON.stringify({ ok: false, manual: false, hasUpdate: false, error: 'Offline' }));
+assert.equal(modalOpens, 0, 'Không có bản mới / mất mạng không được hiện popup');
+assert.equal(toastCount, 0, 'Auto-check không được hiện toast làm phiền');
+
+// Khi mở app tự check và CÓ bản mới -> hiện popup yêu cầu cập nhật ngay lập tức.
+updaterCtx.appUpdateChecked(JSON.stringify({
+  ok: true, manual: false, hasUpdate: true,
+  currentVersion: '1.6.5', latestVersion: '1.6.6', tagName: 'v1.6.6',
+  apkUrl: 'https://github.com/KhanhNguyenDuy97/Pinly/releases/download/v1.6.6/Pinly-v1.6.6.apk', apkSize: 580000
+}));
+assert.equal(modalOpens, 1, 'Có bản mới phải bật popup yêu cầu cập nhật ngay');
 
 console.log(`PASS: ${cases.length} coordinate copy/paste cases, bubble-only settings, GPS readiness, and in-app updater checks.`);

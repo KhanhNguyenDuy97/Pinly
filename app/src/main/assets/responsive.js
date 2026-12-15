@@ -260,8 +260,8 @@ function openSettings() {
   const autoDate = typeof isAutoWorkdayEnabled === 'function' ? isAutoWorkdayEnabled() : true;
   const today = typeof todayWorkDate === 'function' ? todayWorkDate() : '';
   const multiText = nativeWindowMode.multiWindow ? 'Đang bật chia đôi' : 'Chưa chia đôi';
-  const verName = typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionName : '1.6.4';
-  const verCode = typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionCode : 11;
+  const verName = typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionName : '1.6.5';
+  const verCode = typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionCode : 12;
   const hasNewUpdate = Boolean(typeof latestUpdateState !== 'undefined' && latestUpdateState?.ok && latestUpdateState.hasUpdate);
 
   // Kiểm tra sức khỏe hệ thống thực tế từ tầng Android để hiển thị bảng chẩn đoán 1 chạm.

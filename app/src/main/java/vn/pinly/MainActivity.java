@@ -39,7 +39,9 @@ public class MainActivity extends Activity {
   public void onNeedInstallPermission(){emit("appUpdateNeedPermission","");}
   public void onInstallerLaunched(){emit("appUpdateInstallerOpened","");}
  });
- web.addJavascriptInterface(new Bridge(),"Android"); web.loadUrl("https://appassets.androidplatform.net/index.html"); }
+ web.addJavascriptInterface(new Bridge(),"Android"); web.loadUrl("https://appassets.androidplatform.net/index.html");
+ // Tự động kiểm tra nhanh bản mới ngay trên luồng nền song song lúc mở app (không làm chậm giao diện).
+ appUpdater.checkForUpdate(false); }
 
  void emit(String fn,Object value){runOnUiThread(()->{if(isFinishing()||isDestroyed())return;String script="if(typeof "+fn+"==='function')"+fn+"("+JSONObject.quote(String.valueOf(value))+")";if(pageReady)web.evaluateJavascript(script,null);else pendingScripts.addLast(script);});}
 

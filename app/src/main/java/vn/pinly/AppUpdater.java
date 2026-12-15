@@ -49,7 +49,8 @@ public final class AppUpdater {
  public static final String LATEST_RELEASE_API = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
  public static final String RELEASES_PAGE_URL = "https://github.com/" + GITHUB_REPO + "/releases/latest";
 
- private static final long AUTO_CHECK_COOLDOWN_MS = 6L * 60L * 60L * 1000L; // 6 giờ
+ // Thời gian chờ ngắn 30 giây chỉ để chống gọi trùng khi xoay màn hình; kết hợp ETag (304) nên không tốn quota GitHub API.
+ private static final long AUTO_CHECK_COOLDOWN_MS = 30L * 1000L;
  private static final long MIN_APK_BYTES = 100L * 1024L;       // Tối thiểu 100 KB
  private static final long MAX_APK_BYTES = 60L * 1024L * 1024L; // Tối đa 60 MB
  private static final int MAX_REDIRECTS = 5;
@@ -158,7 +159,7 @@ public final class AppUpdater {
     long now = System.currentTimeMillis();
     long lastChecked = sp.getLong("lastCheckedAt", 0L);
 
-    // Nếu kiểm tra tự động và mới kiểm tra trong vòng 6 giờ thì dùng kết quả cache để tiết kiệm pin & quota.
+    // Chống gọi mạng liên tục trong 30 giây; nếu vẫn còn trong 30 giây thì dùng nhanh dữ liệu vừa nhận.
     if (!manual && lastChecked > 0 && (now - lastChecked) < AUTO_CHECK_COOLDOWN_MS) {
      String cachedRaw = sp.getString("cachedReleaseJson", "");
      if (!cachedRaw.isEmpty()) {
@@ -170,8 +171,9 @@ public final class AppUpdater {
 
     HttpURLConnection conn = (HttpURLConnection) new URL(LATEST_RELEASE_API).openConnection();
     conn.setRequestMethod("GET");
-    conn.setConnectTimeout(10000);
-    conn.setReadTimeout(12000);
+    // Auto-check lúc mở app dùng timeout ngắn để không chờ lâu khi mạng chập chờn.
+    conn.setConnectTimeout(manual ? 10000 : 5000);
+    conn.setReadTimeout(manual ? 12000 : 6000);
     conn.setRequestProperty("Accept", "application/vnd.github+json");
     conn.setRequestProperty("User-Agent", "Pinly/" + currentName + " Android");
     String etag = sp.getString("etag", "");

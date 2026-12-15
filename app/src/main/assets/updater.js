@@ -1,10 +1,13 @@
-// Tự động kiểm tra và cập nhật phiên bản Pinly trực tuyến từ GitHub Releases (miễn phí).
-const SKIPPED_UPDATE_TAG_KEY = 'pinlySkippedUpdateTag';
-
-let appVersionInfo = { versionName: '1.6.4', versionCode: 11, repo: 'KhanhNguyenDuy97/Pinly', releasesUrl: 'https://github.com/KhanhNguyenDuy97/Pinly/releases/latest' };
+// Tự động kiểm tra nhanh bản mới khi mở app từ GitHub Releases (miễn phí).
+// Nếu có bản mới -> hiện popup yêu cầu cập nhật ngay; nếu không có hoặc mất mạng -> im lặng bỏ qua.
+let appVersionInfo = { versionName: '1.6.5', versionCode: 12, repo: 'KhanhNguyenDuy97/Pinly', releasesUrl: 'https://github.com/KhanhNguyenDuy97/Pinly/releases/latest' };
 let latestUpdateState = null;
 let updateCheckBusy = false;
 let updateDownloadBusy = false;
+// Chỉ nhớ trạng thái "Để sau" trong phiên hiện tại; lần mở app tiếp theo sẽ kiểm tra & nhắc lại nếu vẫn chưa cập nhật.
+let dismissedTagInSession = '';
+let pendingAutoUpdateModal = null;
+let lastResumeAutoCheckMs = Date.now();
 
 function initAppVersionInfo() {
   if (window.Android?.getAppVersionInfo) {
@@ -107,10 +110,23 @@ function appUpdateChecked(raw) {
   }
 
   if (info.hasUpdate) {
-    const skippedTag = localStorage.getItem(SKIPPED_UPDATE_TAG_KEY) || '';
     if (info.manual) {
       openUpdateModal(info);
-    } else if (skippedTag !== info.tagName && !$('dialog').open) {
+      return;
+    }
+    if (dismissedTagInSession === info.tagName) return;
+    const dlg = $('dialog');
+    if (dlg && dlg.open) {
+      // Nếu đang có hộp thoại khác mở (vd: hướng dẫn lần đầu), chờ đóng xong sẽ bật popup cập nhật ngay.
+      pendingAutoUpdateModal = info;
+      dlg.addEventListener('close', () => {
+        if (pendingAutoUpdateModal && dismissedTagInSession !== pendingAutoUpdateModal.tagName) {
+          const next = pendingAutoUpdateModal;
+          pendingAutoUpdateModal = null;
+          setTimeout(() => { if (!$('dialog')?.open) openUpdateModal(next); }, 180);
+        }
+      }, { once: true });
+    } else {
       openUpdateModal(info);
     }
     return;
@@ -166,7 +182,8 @@ function openUpdateModal(info) {
   };
 
   $('updateLaterBtn').onclick = () => {
-    try { localStorage.setItem(SKIPPED_UPDATE_TAG_KEY, info.tagName || ''); } catch (_) {}
+    dismissedTagInSession = info.tagName || '';
+    pendingAutoUpdateModal = null;
     $('dialog').close();
   };
 }
@@ -236,5 +253,15 @@ function appUpdateError(message) {
 }
 
 initAppVersionInfo();
-// Kiểm tra bản mới âm thầm sau khi giao diện đã ổn định 2,5 giây (không làm chậm lúc mở app).
-setTimeout(() => checkForAppUpdate(false), 2500);
+// MainActivity đã tự động gọi kiểm tra ngay khi mở app; khi quay lại từ nền sau > 15 phút sẽ kiểm tra nhanh lại.
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    const now = Date.now();
+    if (now - lastResumeAutoCheckMs >= 15 * 60 * 1000) {
+      lastResumeAutoCheckMs = now;
+      dismissedTagInSession = '';
+      checkForAppUpdate(false);
+    }
+  });
+}
