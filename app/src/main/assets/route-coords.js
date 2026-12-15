@@ -2,8 +2,9 @@
 const ROUTE_VEHICLE_KEY = 'pinlyRouteVehicle';
 const ROUTE_OBJECTIVE_KEY = 'pinlyRouteObjective';
 const ROUTE_START_MODE_KEY = 'pinlyRouteStartMode';
+const ROUTE_INCLUDE_DONE_KEY = 'pinlyRouteIncludeDone';
 const CUSTOM_ROUTES_KEY = 'pinlyCustomRoutes';
-const MAX_ROAD_ROUTE_STOPS = 45;
+const MAX_ROAD_ROUTE_STOPS = 60;
 
 const realRoadCache = new Map();
 const pendingRoadCallbacks = new Map();
@@ -36,6 +37,17 @@ function getRouteStartMode() {
 function setRouteStartMode(m) {
   const next = m === 'pin' ? 'pin' : 'auto';
   try { localStorage.setItem(ROUTE_START_MODE_KEY, next); } catch (_) {}
+  return next;
+}
+
+// Mặc định chỉ tối ưu tuyến cho khách CHƯA hoàn thành trong ngày; có thể bật tính cả khách đã xong nếu cần.
+function getRouteIncludeDone() {
+  return localStorage.getItem(ROUTE_INCLUDE_DONE_KEY) === '1';
+}
+
+function setRouteIncludeDone(includeDone) {
+  const next = Boolean(includeDone);
+  try { localStorage.setItem(ROUTE_INCLUDE_DONE_KEY, next ? '1' : '0'); } catch (_) {}
   return next;
 }
 
@@ -298,19 +310,57 @@ function computeOptimizedOrder(rows, startIdx) {
       const pa = rows[order[a]].place, pb = rows[order[b]].place;
       return haversineMeters(pa.lat, pa.lon, pb.lat, pb.lon);
     };
+    const totalOf = arr => {
+      let sum = 0;
+      for (let t = 1; t < n; t++) {
+        const pa = rows[arr[t - 1]].place, pb = rows[arr[t]].place;
+        sum += haversineMeters(pa.lat, pa.lon, pb.lat, pb.lon);
+      }
+      return sum;
+    };
     let improved = true, rounds = 0;
-    while (improved && rounds < 25) {
+    while (improved && rounds < 30) {
       improved = false;
       rounds++;
+      // 1. 2-Opt loại bỏ đoạn cắt chéo.
       for (let i = 1; i < n - 1; i++) {
         for (let k = i + 1; k < n; k++) {
           const before = dist(i - 1, i) + (k + 1 < n ? dist(k, k + 1) : 0);
           const after = dist(i - 1, k) + (k + 1 < n ? dist(i, k + 1) : 0);
-          if (after + 1 < before) {
+          if (after + 0.5 < before) {
             for (let l = i, r = k; l < r; l++, r--) {
               const tmp = order[l]; order[l] = order[r]; order[r] = tmp;
             }
             improved = true;
+          }
+        }
+      }
+      // 2. Or-Opt (dời cụm 1..3 điểm) tinh chỉnh triệt để hơn trên tuyến ngoại tuyến.
+      if (n <= 80) {
+        let curTotal = totalOf(order);
+        for (let seg = 1; seg <= 3; seg++) {
+          for (let i = 1; i <= n - seg; i++) {
+            for (let dest = 1; dest <= n - seg; dest++) {
+              if (dest === i) continue;
+              const trial = new Int32Array(n);
+              let idx = 0;
+              for (let k = 0; k < n; k++) {
+                if (k >= i && k < i + seg) continue;
+                if (idx === dest) {
+                  for (let s = 0; s < seg; s++) trial[idx++] = order[i + s];
+                }
+                trial[idx++] = order[k];
+              }
+              if (idx === dest) {
+                for (let s = 0; s < seg; s++) trial[idx++] = order[i + s];
+              }
+              const nextTotal = totalOf(trial);
+              if (nextTotal + 0.5 < curTotal) {
+                order.set(trial);
+                curTotal = nextTotal;
+                improved = true;
+              }
+            }
           }
         }
       }
@@ -365,15 +415,23 @@ function optimizeDayRoute(rows, anchorPoint) {
   }
 
   if (!bestResult) {
-    const candidates = new Set([0]);
-    let minLat = 0, maxLat = 0, minLon = 0, maxLon = 0;
-    for (let i = 1; i < n; i++) {
-      if (rows[i].place.lat < rows[minLat].place.lat) minLat = i;
-      if (rows[i].place.lat > rows[maxLat].place.lat) maxLat = i;
-      if (rows[i].place.lon < rows[minLon].place.lon) minLon = i;
-      if (rows[i].place.lon > rows[maxLon].place.lon) maxLon = i;
+    const candidates = new Set();
+    if (n <= 32) {
+      // Thử toàn bộ điểm đầu để tìm đường đi ngắn nhất toàn cục thực sự.
+      for (let i = 0; i < n; i++) candidates.add(i);
+    } else {
+      candidates.add(0);
+      let minLat = 0, maxLat = 0, minLon = 0, maxLon = 0;
+      for (let i = 1; i < n; i++) {
+        if (rows[i].place.lat < rows[minLat].place.lat) minLat = i;
+        if (rows[i].place.lat > rows[maxLat].place.lat) maxLat = i;
+        if (rows[i].place.lon < rows[minLon].place.lon) minLon = i;
+        if (rows[i].place.lon > rows[maxLon].place.lon) maxLon = i;
+      }
+      [minLat, maxLat, minLon, maxLon].forEach(c => candidates.add(c));
+      const step = Math.max(1, Math.floor(n / 16));
+      for (let i = 0; i < n; i += step) candidates.add(i);
     }
-    [minLat, maxLat, minLon, maxLon].forEach(c => candidates.add(c));
     for (const startIdx of candidates) {
       const cand = computeOptimizedOrder(rows, startIdx);
       if (!bestResult || cand.totalMeters < bestResult.totalMeters) bestResult = cand;

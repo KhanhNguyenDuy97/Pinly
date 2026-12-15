@@ -51,18 +51,27 @@ function syncPointFromOverlay(raw) {
   } catch (_) { }
 }
 
-// Đồng bộ điểm hiện tại và danh sách tuyến hôm nay sang tầng Android cho cửa sổ nổi.
+// Đồng bộ điểm hiện tại và danh sách tuyến hôm nay (ưu tiên khách chưa xong, đúng thứ tự kéo thả) sang Android cho cửa sổ nổi.
 function syncNativeQuickState() {
   if (!window.Android?.syncQuickState) return;
   try {
     const today = typeof todayWorkDate === 'function' ? todayWorkDate() : '';
     const saved = list('saved');
     const targetDate = libraryStates?.saved?.date || (saved.some(p => p.workDate === today) ? today : '');
-    let routeSource = (Array.isArray(window.lastActiveRoutePlaces) && window.lastActiveRoutePlaces.length)
-      ? window.lastActiveRoutePlaces
-      : (targetDate ? saved.filter(p => p.workDate === targetDate) : saved);
-    if (!window.lastActiveRoutePlaces && libraryStates?.saved?.sort === 'route' && typeof optimizeDayRoute === 'function' && routeSource.length > 1) {
-      routeSource = optimizeDayRoute(routeSource.map((place, index) => ({ place, index })), point).rows.map(r => r.place);
+    let routeSource;
+    if (Array.isArray(window.lastActiveRoutePlaces) && window.lastActiveRoutePlaces.length) {
+      routeSource = window.lastActiveRoutePlaces;
+    } else {
+      let base = targetDate ? saved.filter(p => p.workDate === targetDate) : saved;
+      if (typeof applyCustomRouteOrder === 'function' && base.length >= 2) {
+        const custom = applyCustomRouteOrder(base.map((place, index) => ({ place, index })), targetDate);
+        if (custom) base = custom.map(r => r.place);
+      }
+      if (targetDate && typeof getPlaceCompletionInfo === 'function') {
+        const uncompleted = base.filter(p => !getPlaceCompletionInfo(p, targetDate).done);
+        if (uncompleted.length) base = uncompleted;
+      }
+      routeSource = base;
     }
     const route = routeSource.slice(0, 200).map(p => ({
       id: p.id || '',
@@ -102,25 +111,57 @@ function openPopupMode(collapsed = false) {
   }
 }
 
+function readSystemHealth() {
+  if (window.Android?.getSystemHealth) {
+    try {
+      const parsed = JSON.parse(Android.getSystemHealth());
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch (_) {}
+  }
+  return null;
+}
+
 function openSettings() {
   const mode = getLayoutMode();
+  const modeText = mode === 'split' ? 'Gọn / Chia đôi' : mode === 'full' ? 'Đầy đủ' : 'Tự động';
   const autoDate = typeof isAutoWorkdayEnabled === 'function' ? isAutoWorkdayEnabled() : true;
   const today = typeof todayWorkDate === 'function' ? todayWorkDate() : '';
-  const multiText = nativeWindowMode.multiWindow ? 'Đang bật chia đôi màn hình' : 'Chưa chia đôi';
+  const multiText = nativeWindowMode.multiWindow ? 'Đang bật chia đôi' : 'Chưa chia đôi';
+  const verName = typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionName : '1.6.3';
+  const verCode = typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionCode : 10;
+  const hasNewUpdate = Boolean(typeof latestUpdateState !== 'undefined' && latestUpdateState?.ok && latestUpdateState.hasUpdate);
+
+  // Kiểm tra sức khỏe hệ thống thực tế từ tầng Android để hiển thị bảng chẩn đoán 1 chạm.
+  const health = readSystemHealth();
+  const healthItems = health ? [
+    { id: 'hcMock', label: 'Vị trí mô phỏng', ok: Boolean(health.mockLocation), action: 'mock' },
+    { id: 'hcGps', label: 'Vị trí (GPS)', ok: Boolean(health.gpsEnabled), action: 'gps' },
+    { id: 'hcFine', label: 'Quyền định vị', ok: Boolean(health.fineLocation), action: 'fine' },
+    { id: 'hcOverlay', label: 'Cửa sổ nổi', ok: Boolean(health.overlay), action: 'overlay' },
+    { id: 'hcBattery', label: 'Pin không hạn chế', ok: Boolean(health.batteryUnrestricted), action: 'battery' }
+  ] : [];
+  const okCount = healthItems.filter(x => x.ok).length;
+  const missingCount = healthItems.length - okCount;
+
+  const healthCardHtml = health ? `
+    <div class="settings-health-card${missingCount === 0 ? ' all-ok' : ''}">
+      <div class="settings-health-head">
+        <span>${missingCount === 0 ? '✓ Sẵn sàng chạy ổn định' : `⚠ Cần kiểm tra ${missingCount} mục`}</span>
+        <strong>${okCount}/${healthItems.length}</strong>
+      </div>
+      <div class="health-chips">
+        ${healthItems.map(item => `
+          <button type="button" class="health-chip${item.ok ? ' ok' : ' warn'}" data-health="${item.action}">
+            <span>${item.ok ? '✓' : '!'}</span>${esc(item.label)}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
 
   modal(`
-    <h2>Thiết lập ứng dụng</h2>
-
-    <div class="settings-group">
-      <h3>Giao diện &amp; Chia đôi màn hình</h3>
-      <p class="settings-hint">Trạng thái hiện tại: <b>${esc(multiText)}</b>. Chọn chế độ gọn để dùng song song 2 ứng dụng dễ nhìn hơn.</p>
-      <div class="mode-pills" role="radiogroup" aria-label="Chế độ giao diện">
-        <button type="button" class="mode-pill${mode === 'auto' ? ' active' : ''}" data-mode="auto">Tự động</button>
-        <button type="button" class="mode-pill${mode === 'split' ? ' active' : ''}" data-mode="split">Gọn / Chia đôi</button>
-        <button type="button" class="mode-pill${mode === 'full' ? ' active' : ''}" data-mode="full">Đầy đủ</button>
-      </div>
-      <p class="settings-hint">Mẹo bật chia đôi của Android: vuốt lên giữ mở danh sách ứng dụng gần đây → chạm biểu tượng <b>Pinly</b> → chọn <b>Chia đôi màn hình</b>.</p>
-    </div>
+    <h2>Thiết lập thông minh</h2>
+    ${healthCardHtml}
 
     <div class="settings-group">
       <h3>Thu nhỏ dạng cửa sổ nổi</h3>
@@ -131,48 +172,77 @@ function openSettings() {
       </div>
     </div>
 
-    <div class="settings-group">
-      <h3>Ngày làm việc tự động</h3>
-      <label class="settings-toggle">
-        <input id="settingsAutoWorkday" type="checkbox"${autoDate ? ' checked' : ''}>
-        <span>Tự động chọn đúng ngày hôm nay (<b>${esc(today)}</b>) theo thời gian thực khi mở danh sách Đã lưu.</span>
-      </label>
-    </div>
-
-    <div class="settings-group">
-      <h3>Chống nhảy về vị trí thật (Ổn định cao)</h3>
-      <p class="settings-hint">Pinly đã tự phát tín hiệu liên tục 4 lần/giây và tự phục hồi khi đổi mạng. Để trên điện thoại thật không bị Wi-Fi kéo về vị trí cũ, hãy bật 2 thiết lập sau:</p>
-      <div class="settings-row-2">
-        <button type="button" class="iconbutton" onclick="Android.requestIgnoreBatteryOptimization()">Tắt giới hạn pin</button>
-        <button type="button" class="iconbutton" onclick="Android.openLocationSettings()">Cài đặt Vị trí</button>
+    <details class="settings-acc">
+      <summary><span>Giao diện &amp; Chia đôi</span><small id="accLayoutSummary">${esc(modeText)}</small></summary>
+      <div class="settings-acc-body">
+        <p class="settings-hint">Trạng thái: <b>${esc(multiText)}</b>. Chọn chế độ gọn để dùng song song 2 ứng dụng dễ nhìn hơn.</p>
+        <div class="mode-pills" role="radiogroup" aria-label="Chế độ giao diện">
+          <button type="button" class="mode-pill${mode === 'auto' ? ' active' : ''}" data-mode="auto">Tự động</button>
+          <button type="button" class="mode-pill${mode === 'split' ? ' active' : ''}" data-mode="split">Gọn / Chia đôi</button>
+          <button type="button" class="mode-pill${mode === 'full' ? ' active' : ''}" data-mode="full">Đầy đủ</button>
+        </div>
+        <p class="settings-hint">Mẹo chia đôi Android: mở danh sách ứng dụng gần đây → chạm biểu tượng <b>Pinly</b> → chọn <b>Chia đôi màn hình</b>.</p>
       </div>
-      <p class="settings-hint">Mẹo trong <b>Cài đặt Vị trí</b>: vào <i>Dịch vụ vị trí</i> → tắt <b>Độ chính xác vị trí của Google</b> và tắt <b>Quét Wi-Fi / Bluetooth</b>.</p>
-    </div>
+    </details>
 
-    <div class="settings-group">
-      <h3>Cập nhật ứng dụng trực tuyến</h3>
-      <p class="settings-hint">Phiên bản hiện tại: <b>Pinly v${esc(typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionName : '1.6.2')}</b> (Mã ${esc(typeof appVersionInfo !== 'undefined' ? appVersionInfo.versionCode : 9)}).</p>
-      <p id="settingsUpdateStatus" class="settings-hint">Tự động kiểm tra bản mới miễn phí từ GitHub Releases.</p>
-      <div class="settings-actions">
-        <button type="button" id="settingsInstallUpdateBtn" class="primary" hidden>⬇ Cập nhật ngay</button>
-        <button type="button" id="settingsCheckUpdateBtn" class="iconbutton" style="width:100%">↻ Kiểm tra cập nhật</button>
+    <details class="settings-acc">
+      <summary><span>Ngày làm việc tự động</span><small id="accWorkdaySummary">${autoDate ? 'Đang bật' : 'Đang tắt'}</small></summary>
+      <div class="settings-acc-body">
+        <label class="settings-toggle">
+          <input id="settingsAutoWorkday" type="checkbox"${autoDate ? ' checked' : ''}>
+          <span>Tự động chọn đúng ngày hôm nay (<b>${esc(today)}</b>) theo thời gian thực khi mở danh sách Đã lưu.</span>
+        </label>
       </div>
-    </div>
+    </details>
 
-    <div class="settings-group">
-      <h3>Vị trí mô phỏng &amp; Thông tin</h3>
-      <p class="settings-hint">Không root · Không quảng cáo · Không mua trong ứng dụng. Ứng dụng khác có thể nhận biết vị trí mô phỏng.</p>
-      <div class="settings-row-2">
-        <button type="button" class="iconbutton" onclick="setup('Chọn Pinly làm ứng dụng vị trí mô phỏng.')">Vị trí mô phỏng</button>
-        <button type="button" class="iconbutton" onclick="help()">Hướng dẫn sử dụng</button>
+    <details class="settings-acc">
+      <summary><span>Chống nhảy về vị trí thật</span><small>${health?.batteryUnrestricted ? 'Đã tối ưu pin' : 'Khuyên bật'}</small></summary>
+      <div class="settings-acc-body">
+        <p class="settings-hint">Pinly tự phát tín hiệu 4 lần/giây và tự phục hồi khi đổi mạng. Bật 2 thiết lập sau để không bị Wi-Fi kéo về vị trí cũ:</p>
+        <div class="settings-row-2">
+          <button type="button" class="iconbutton" onclick="Android.requestIgnoreBatteryOptimization()">Tắt giới hạn pin</button>
+          <button type="button" class="iconbutton" onclick="Android.openLocationSettings()">Cài đặt Vị trí</button>
+        </div>
+        <p class="settings-hint">Trong <b>Cài đặt Vị trí</b> → <i>Dịch vụ vị trí</i> → tắt <b>Độ chính xác vị trí của Google</b> và <b>Quét Wi-Fi / Bluetooth</b>.</p>
       </div>
-    </div>
+    </details>
+
+    <details class="settings-acc"${hasNewUpdate ? ' open' : ''}>
+      <summary><span>Cập nhật trực tuyến &amp; Thông tin</span><small class="${hasNewUpdate ? 'acc-badge-new' : ''}">${hasNewUpdate ? 'Có bản mới!' : 'v' + esc(verName)}</small></summary>
+      <div class="settings-acc-body">
+        <p class="settings-hint">Phiên bản hiện tại: <b>Pinly v${esc(verName)}</b> (Mã ${esc(verCode)}).</p>
+        <p id="settingsUpdateStatus" class="settings-hint">Tự động kiểm tra bản mới miễn phí từ GitHub Releases.</p>
+        <div class="settings-actions">
+          <button type="button" id="settingsInstallUpdateBtn" class="primary" hidden>⬇ Cập nhật ngay</button>
+          <button type="button" id="settingsCheckUpdateBtn" class="iconbutton" style="width:100%">↻ Kiểm tra cập nhật</button>
+        </div>
+        <p class="settings-hint" style="margin-top:10px!important">Không root · Không quảng cáo · Không mua trong ứng dụng. Ứng dụng khác có thể nhận biết vị trí mô phỏng.</p>
+        <div class="settings-row-2">
+          <button type="button" class="iconbutton" onclick="setup('Chọn Pinly làm ứng dụng vị trí mô phỏng.')">Vị trí mô phỏng</button>
+          <button type="button" class="iconbutton" onclick="help()">Hướng dẫn sử dụng</button>
+        </div>
+      </div>
+    </details>
   `);
+
+  // Hành động 1 chạm cho các chip sức khỏe hệ thống.
+  document.querySelectorAll('.health-chip').forEach(chip => {
+    chip.onclick = () => {
+      const act = chip.dataset.health;
+      if (act === 'mock') setup('Chọn Pinly làm ứng dụng vị trí mô phỏng trong Tùy chọn nhà phát triển.');
+      else if (act === 'gps' && window.Android?.openLocationSettings) Android.openLocationSettings();
+      else if (act === 'fine' && window.Android?.requestLocationPermission) Android.requestLocationPermission();
+      else if (act === 'overlay') openPopupMode(false);
+      else if (act === 'battery' && window.Android?.requestIgnoreBatteryOptimization) Android.requestIgnoreBatteryOptimization();
+    };
+  });
 
   document.querySelectorAll('.mode-pill').forEach(btn => {
     btn.onclick = () => {
       setLayoutMode(btn.dataset.mode);
       document.querySelectorAll('.mode-pill').forEach(b => b.classList.toggle('active', b === btn));
+      const label = btn.dataset.mode === 'split' ? 'Gọn / Chia đôi' : btn.dataset.mode === 'full' ? 'Đầy đủ' : 'Tự động';
+      if ($('accLayoutSummary')) $('accLayoutSummary').textContent = label;
       toast(btn.dataset.mode === 'split' ? 'Đã bật giao diện gọn cho chia đôi màn hình.' : btn.dataset.mode === 'full' ? 'Đã chuyển sang giao diện đầy đủ.' : 'Đã bật chế độ giao diện tự động.');
     };
   });
@@ -189,6 +259,7 @@ function openSettings() {
   $('settingsBubbleBtn').onclick = () => openPopupMode(true);
   $('settingsAutoWorkday').onchange = e => {
     if (typeof setAutoWorkdayEnabled === 'function') setAutoWorkdayEnabled(e.target.checked);
+    if ($('accWorkdaySummary')) $('accWorkdaySummary').textContent = e.target.checked ? 'Đang bật' : 'Đang tắt';
     toast(e.target.checked ? `Đã bật tự nhận diện ngày hôm nay (${today}).` : 'Đã tắt tự lọc ngày làm việc.');
   };
   if ($('settingsCheckUpdateBtn')) {

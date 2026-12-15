@@ -173,7 +173,7 @@ a{color:var(--purple)}
 <dialog id="dialog"></dialog>
 <div id="toast" role="status"></div>
 
-<script src="xlsx.full.min.js"></script><script src="browser.js"></script><script src="map-config.js"></script><script src="leaflet.js"></script><script src="route-coords.js"></script><script src="smart-search.js"></script><script src="library.js"></script><script src="workday.js"></script><script src="import.js"></script><script src="drift.js"></script><script src="real-location.js"></script><script>
+<script src="xlsx.full.min.js"></script><script src="browser.js"></script><script src="map-config.js"></script><script src="leaflet.js"></script><script src="route-coords.js"></script><script src="smart-search.js"></script><script src="workday-progress.js"></script><script src="library.js"></script><script src="workday.js"></script><script src="import.js"></script><script src="drift.js"></script><script src="real-location.js"></script><script>
 const $=id=>document.getElementById(id);let point=JSON.parse(localStorage.point||'{"lat":10.7769,"lon":106.7009,"name":"Trung tâm TP. Hồ Chí Minh"}'),active=false,gpsReady=false,sessionState='idle',gpsWarning='',expectReadyNotice=false,lastNotifiedReadySeq=0,pending=false,runningPoint=null;
 let mockStartMs=0,mockTimerInterval=null,statusPollTimer=null;
 function formatClock(sec){const s=Math.max(0,Math.floor(sec||0));return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}

@@ -30,16 +30,43 @@
 .route-drag-hint{font-size:10px;color:#6c6588;line-height:1.3}
 .route-order-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#7360ea;color:white;font-size:10px;font-weight:800;flex-shrink:0}
 .route-leg-tag{font-size:10px;font-weight:700;color:#137b60;background:#e0f4eb;border-radius:6px;padding:1px 6px;white-space:nowrap;flex-shrink:0}
-.drag-handle{display:grid;place-items:center;width:28px;color:#9b94b8;font-size:15px;font-weight:900;letter-spacing:-1px;cursor:grab;touch-action:none;user-select:none;flex-shrink:0;border-right:1px solid #f4f1fa;background:#faf9fe}
-.drag-handle:active{cursor:grabbing;background:#eee9ff;color:var(--purple)}
-.dragging-item{opacity:.92;z-index:20;box-shadow:0 8px 24px #7360ea38}
-.dragging-item .place-card{border-color:#7360ea;background:#faf8ff}
+.drag-handle{display:grid;place-items:center;width:38px;color:#8c83b3;font-size:17px;font-weight:900;letter-spacing:-1px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;flex-shrink:0;border-right:1px solid #f0ecfa;background:#faf8ff}
+.drag-handle:active{cursor:grabbing;background:#ebe4ff;color:var(--purple)}
+.dragging-item{position:relative;z-index:30;opacity:.96;box-shadow:0 12px 28px #7360ea45;pointer-events:none}
+.dragging-item .place-card{border-color:#7360ea;border-width:1.5px;background:#f8f5ff}
+
+/* Nút tích hoàn thành thủ công ✓ + trạng thái làm mờ khách đã xong trong ngày */
+.place-check-btn{width:28px;height:28px;border-radius:50%;border:2px solid #cfc7ea;background:white;color:white;font-size:14px;font-weight:900;display:grid;place-items:center;align-self:center;margin-left:8px;flex-shrink:0;transition:background .15s,border-color .15s,transform .1s}
+.place-check-btn:active{transform:scale(.9)}
+.place-check-btn.checked{background:#189a74;border-color:#189a74;color:white}
+.place-done .place-card{background:#f7f6fb}
+.place-done .place-main{opacity:.56}
+.place-done .place-line-1 strong{text-decoration:line-through;color:#6d6885}
+.place-done-tag{font-size:10px;font-weight:700;color:#127a5c;background:#dcf5ea;border-radius:6px;padding:1px 6px;white-space:nowrap;flex-shrink:0}
+.done-order-badge{display:inline-grid;place-items:center;min-width:24px;height:20px;padding:0 5px;border-radius:10px;background:#189a74;color:white;font-size:10px;font-weight:800;flex-shrink:0}
+.place-redo-btn{background:#f1edff;color:var(--purple);border:1px solid #dfd7fb;border-radius:9px;padding:6px 8px;font-size:10.5px;font-weight:700;white-space:nowrap;margin:auto 4px}
+.place-redo-btn:active{background:#e3dbfe}
+
+/* Thanh tiến độ mục tiêu ngày & 2 tab con trong mục Gần đây */
+.daily-progress-card{background:white;border:1px solid #e7e1f7;border-radius:13px;padding:8px 11px;margin:4px 0 6px}
+.daily-progress-card[hidden]{display:none}
+.daily-progress-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#393454;margin-bottom:5px}
+.daily-progress-pct{font-weight:800;color:#137b60;font-size:11.5px}
+.daily-progress-track{height:6px;border-radius:999px;background:#efeafd;overflow:hidden}
+.daily-progress-fill{height:100%;background:linear-gradient(90deg,#7360ea,#189a74);border-radius:999px;transition:width .25s ease}
+.daily-progress-sub{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px;font-size:10px;color:#736d8d}
+.mini-link-btn{background:#f2effd;color:var(--purple);border-radius:7px;padding:2px 7px;font-size:10px;font-weight:700;flex-shrink:0}
+.filter-chip-reset{background:#fff1f2;border:1px solid #fecdd3;color:#be123c;border-radius:18px;padding:6px 10px;font-size:11px;font-weight:700;flex-shrink:0;white-space:nowrap}
+.filter-chip-reset[hidden]{display:none}
+.progress-subtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 8px;background:#eeebf8;padding:3px;border-radius:13px}
+.progress-subtab{background:transparent;color:#5f597a;border-radius:10px;padding:8px 6px;font-size:11.5px;font-weight:700;text-align:center}
+.progress-subtab.active{background:white;color:var(--purple);box-shadow:0 2px 8px #24243d14}
 
 /* Thẻ địa điểm 2 dòng siêu gọn + hỗ trợ vuốt sang trái để xóa */
 .place-swipe-wrap{position:relative;border-radius:14px;overflow:hidden;margin:6px 0;background:#e56878}
 .place-swipe-delete{position:absolute;right:0;top:0;bottom:0;width:78px;background:#e56878;color:white;font-weight:750;font-size:12px;display:grid;place-items:center}
 .place-card{position:relative;z-index:1;display:flex;align-items:stretch;background:white;border:1px solid #eae5f6;border-radius:14px;overflow:hidden;will-change:transform}
-.place-main{flex:1;min-width:0;padding:10px 6px 10px 13px;display:flex;flex-direction:column;justify-content:center;gap:4px;cursor:pointer}
+.place-main{flex:1;min-width:0;padding:10px 6px 10px 9px;display:flex;flex-direction:column;justify-content:center;gap:4px;cursor:pointer}
 .place-main:active{background:#f8f6fe}
 .place-line-1{display:flex;align-items:center;gap:6px;min-width:0}
 .place-line-1 strong{font-size:14px;font-weight:700;color:var(--ink);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

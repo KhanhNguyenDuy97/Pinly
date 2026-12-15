@@ -249,6 +249,46 @@ public class MainActivity extends Activity {
   });
  }
 
+ @JavascriptInterface public void requestLocationPermission(){
+  runOnUiThread(()->{
+   if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){
+    emit("toast","Pinly đã có quyền vị trí chính xác.");
+    return;
+   }
+   requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},7);
+  });
+ }
+
+ // Kiểm tra nhanh sức khỏe hệ thống (quyền vị trí, vị trí mô phỏng, GPS tổng, cửa sổ nổi, tối ưu pin).
+ @JavascriptInterface public String getSystemHealth(){
+  JSONObject obj=new JSONObject();
+  try{
+   boolean fineLoc=checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+   boolean mockAllowed=false;
+   try{
+    AppOpsManager ops=(AppOpsManager)getSystemService(APP_OPS_SERVICE);
+    mockAllowed=ops!=null && ops.checkOpNoThrow(AppOpsManager.OPSTR_MOCK_LOCATION,android.os.Process.myUid(),getPackageName())==AppOpsManager.MODE_ALLOWED;
+   }catch(Exception ignored){}
+   boolean gpsEnabled=true;
+   try{
+    LocationManager lm=(LocationManager)getSystemService(LOCATION_SERVICE);
+    if(lm!=null && Build.VERSION.SDK_INT>=28)gpsEnabled=lm.isLocationEnabled();
+   }catch(Exception ignored){}
+   boolean overlayAllowed=Settings.canDrawOverlays(MainActivity.this);
+   boolean batteryUnrestricted=false;
+   try{
+    PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);
+    batteryUnrestricted=pm!=null && pm.isIgnoringBatteryOptimizations(getPackageName());
+   }catch(Exception ignored){}
+   obj.put("fineLocation",fineLoc)
+    .put("mockLocation",mockAllowed)
+    .put("gpsEnabled",gpsEnabled)
+    .put("overlay",overlayAllowed)
+    .put("batteryUnrestricted",batteryUnrestricted);
+  }catch(Exception ignored){}
+  return obj.toString();
+ }
+
  // Tính tuyến đường bộ thực tế:
  // - mode="trip": gọi ma trận đường bộ thực tế (/table) -> giải tối ưu tuyệt đối bằng RouteOptimizer -> vẽ đường thật (/route).
  // - mode="route": giữ đúng thứ tự người dùng kéo thả -> tính đường bộ thực tế (/route).
@@ -305,8 +345,8 @@ public class MainActivity extends Activity {
        double t=(tRow==null||tRow.isNull(j))?(d/8.0):tRow.optDouble(j,d/8.0);
        distMat[i][j]=d;
        durMat[i][j]=t;
-       // Xây ma trận mục tiêu: ưu tiên quãng đường ngắn nhất hoặc thời gian nhanh nhất.
-       costMat[i][j]=byDuration?(t*10.0+d*0.02):(d+t*0.05);
+       // Xây ma trận mục tiêu: Ngắn nhất dùng 100% thuần quãng đường (m); Nhanh nhất dùng thuần thời gian (s).
+       costMat[i][j]=byDuration?t:d;
       }
      }
 
@@ -314,7 +354,7 @@ public class MainActivity extends Activity {
      double originalDistance=0.0;
      for(int i=0;i<n-1;i++) originalDistance+=distMat[i][i+1];
 
-     // Bước 2: Giải tối ưu lộ trình mở có hướng (Held-Karp chính xác 100% nếu <= 14 điểm, 2-Opt+Or-Opt nếu > 14).
+     // Bước 2: Giải tối ưu lộ trình mở có hướng (Held-Karp chính xác 100% nếu <= 15 điểm, ILS+3-Opt+Or-Opt nếu > 15).
      int[] bestOrder=RouteOptimizer.solve(costMat,fixedStart);
 
      // Bước 3: Gọi /route theo đúng thứ tự tối ưu để lấy hình học đường phố bám sát thực tế.
@@ -340,7 +380,7 @@ public class MainActivity extends Activity {
      for(int idx:bestOrder)orderJson.put(idx);
      parsed.put("order",orderJson);
      parsed.put("originalDistance",Math.round(originalDistance));
-     parsed.put("exactOptimal",n<=14);
+     parsed.put("exactOptimal",n<=15);
      parsed.put("objective",byDuration?"duration":"distance");
      emit("roadRouteResult",parsed.toString());
      return;

@@ -26,7 +26,22 @@ body.tab-map .header-menu-btn{display:none!important}
 .chip-label{font-size:10px;color:var(--muted);font-weight:700}
 .search-chip{background:#efeafd;color:var(--purple);border-radius:16px;padding:4px 10px;font-size:11px;font-weight:600}
 
-/* Hộp thoại Thiết lập */
+/* Hộp thoại Thiết lập thông minh: thanh sức khỏe 1 chạm + nhóm thu gọn Accordion */
+.settings-health-card{background:#fff8ec;border:1px solid #f7dcab;border-radius:16px;padding:11px 12px;margin:8px 0 10px}
+.settings-health-card.all-ok{background:#ecfaf3;border-color:#bde8d4}
+.settings-health-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:750;color:#8a4b00;margin-bottom:8px}
+.settings-health-card.all-ok .settings-health-head{color:#12755a}
+.health-chips{display:flex;flex-wrap:wrap;gap:6px}
+.health-chip{display:inline-flex;align-items:center;gap:4px;border-radius:10px;padding:6px 9px;font-size:11px;font-weight:650;border:1px solid transparent}
+.health-chip.ok{background:white;color:#12755a;border-color:#c6ebd9}
+.health-chip.warn{background:white;color:#a14f00;border-color:#f3c478;box-shadow:0 2px 6px #d9770618}
+.health-chip span{font-weight:900}
+.settings-acc{background:#f6f4fc;border:1px solid #eae5f6;border-radius:15px;margin:8px 0;overflow:hidden}
+.settings-acc summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 13px;font-size:13px;font-weight:750;color:var(--ink)}
+.settings-acc summary::-webkit-details-marker{display:none}
+.settings-acc summary small{font-size:11px;font-weight:700;color:#6c648a;background:white;border:1px solid #e4dff5;border-radius:9px;padding:3px 8px}
+.settings-acc summary small.acc-badge-new{background:#e0f4eb;color:#12755a;border-color:#b2e3ce}
+.settings-acc-body{padding:0 12px 12px;border-top:1px solid #ece7f8}
 .settings-group{background:#f6f4fc;border:1px solid #eae5f6;border-radius:16px;padding:12px;margin:10px 0}
 .settings-group h3{margin:0 0 6px;font-size:14px;color:var(--ink)}
 .settings-hint{margin:4px 0 8px!important;font-size:11px!important;line-height:1.5!important;color:#6e6a82!important}
